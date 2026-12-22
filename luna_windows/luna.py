@@ -17,7 +17,9 @@ def verify():
   if key.startswith('FREEFALL_') or key.endswith('_API_KEY'):del os.environ[key]
  os.environ['FREEFALL_CODEX_BIN']=exe
  return cg.create(MODEL,None)
-async def answer(provider,images,question,memory,scene):
+async def answer(provider,images,question,memory,scene,clip=None):
+ if remote:
+  return await asyncio.to_thread(notebook["respond"],remote,clip,question,memory,scene)
  client=await provider._client()
  limits=(await client.request('account/rateLimits/read',{}))['rateLimits']
  if provider.model!=MODEL or any((limits.get(k) or {}).get('usedPercent',100)>=95 for k in ('primary','secondary')):raise ValueError('Cuota Plus baja o sin verificar. Sesión en pausa.')
@@ -41,6 +43,8 @@ def button(root,text,fn,high=False):
  return tk.Button(root,text=text,command=fn,relief='flat',bd=0,bg=ACC if high else '#2b3850',fg=BG if high else INK,activebackground='#79cbb9',activeforeground=BG,padx=10,pady=7,cursor='hand2',font=('Segoe UI',10,'bold'))
 
 import runpy
+remote=None
+notebook=runpy.run_path(str(ROOT/"notebook.py"))
 sentido=runpy.run_path(str(ROOT/'sentido.py'))
 pipeline=runpy.run_path(str(ROOT/"flujo.py"))
 Flow=pipeline["Flow"]
@@ -61,7 +65,7 @@ class Panel:
   tk.Label(bar,text='◐  Luna',bg=BG,fg=INK,font=('Segoe UI',18,'bold')).pack(side='left')
   self.badge=tk.StringVar(value='EN PAUSA')
   tk.Label(bar,textvariable=self.badge,fg=ACC,bg=BG,font=('Segoe UI',9,'bold')).pack(side='right')
-  self.status=tk.StringVar(value='Verificando Codex…')
+  self.status=tk.StringVar(value='Preparando conexión…')
   def line(var,color):
    tk.Label(root,textvariable=var,fg=color,bg=BG,wraplength=365,justify='left',anchor='w').pack(fill='x',padx=16,pady=3)
   line(self.status,DIM)
@@ -69,7 +73,7 @@ class Panel:
   self.toggle=button(row,'▶  Iniciar',self.switch,True);self.toggle.pack(side='left')
   tk.Label(row,text='Audio',bg=BG,fg=INK).pack(side='left',padx=(12,3))
   self.lang=ttk.Combobox(row,values=['Auto','ES','EN','No'],state='readonly',width=6);self.lang.current(0);self.lang.pack(side='left')
-  self.freq=ttk.Combobox(row,values=['5 s','8 s','12 s','20 s','35 s','Preguntas'],state='readonly',width=10);self.freq.current(0);self.freq.pack(side='right')
+  self.freq=ttk.Combobox(row,values=['5 s','8 s','12 s','20 s','35 s','Preguntas'],state='readonly',width=10);self.freq.current(5 if remote else 0);self.freq.pack(side='right')
   self.voice=runpy.run_path(str(ROOT/'voz-luna.py'))['Voice']()
   vbar=tk.Frame(root,bg=BG);vbar.pack(fill='x',padx=14)
   self.mic=tk.BooleanVar(value='--voz' in sys.argv)
@@ -94,7 +98,7 @@ class Panel:
   button(row,'Preguntar',self.ask,True).pack(side='right',padx=(6,0))
   self.entry=tk.Entry(row,bg=CARD,fg=INK,insertbackground=INK,relief='flat',font=('Segoe UI',11));self.entry.pack(fill='x',expand=True,ipady=8)
   self.entry.bind('<Return>',lambda e:self.ask())
-  tk.Label(root,text='Al iniciar, Luna recibe secuencias y texto por ChatGPT Plus.\nEl audio puede incluir otras pestañas de Firefox. Voz opcional.\nEsc en este panel detiene la captura.',justify='left',anchor='w',bg=BG,fg=DIM,font=('Segoe UI',9)).pack(fill='x',padx=15,pady=(1,9))
+  tk.Label(root,text=('Notebook externo · '+('video y texto' if remote['video'] else 'solo texto') if remote else 'Al iniciar, Luna recibe secuencias y texto por ChatGPT Plus.')+'\nEl audio puede incluir otras pestañas de Firefox. Voz opcional.\nEsc en este panel detiene la captura.',justify='left',anchor='w',bg=BG,fg=DIM,font=('Segoe UI',9)).pack(fill='x',padx=15,pady=(1,9))
   root.bind('<Escape>',lambda e:self.pause());root.protocol('WM_DELETE_WINDOW',self.close)
   root.after(100,self.tick)
  async def prepare(self):
@@ -106,7 +110,7 @@ class Panel:
   self.voice.enable(self.mic.get())
   self.voice_label.set('Iniciando micrófono…' if self.mic.get() else 'Micrófono apagado · Ayuda para ver comandos')
  def help_voice(self):
-  messagebox.showinfo('Luna · Voz','Activá Micrófono para comandos locales. Decí Luna y la orden en una misma frase.\n\nLuna abrir · muestra el panel\nLuna iniciar · comparte el video y la transcripción con Plus\nLuna pausa · detiene el seguimiento\nLuna hablar / Luna silencio · activa o silencia los comentarios\nLuna repetir · lee la última reacción\nLuna pregunta · esperá el aviso y decí la pregunta en español. Se envía como texto a Plus.\nLuna nuevo video · borra el hilo y reinicia el seguimiento activo\nLuna cerrar · cierra el panel y el micrófono\n\nEl acceso Luna - Voz inicia el oyente minimizado. Usá auriculares para evitar que los parlantes activen órdenes.',parent=self.root)
+  messagebox.showinfo('Luna · Voz','Activá Micrófono para comandos locales. Decí Luna y la orden en una misma frase.\n\nLuna abrir · muestra el panel\nLuna iniciar · comparte el video y la transcripción con el proveedor elegido\nLuna pausa · detiene el seguimiento\nLuna hablar / Luna silencio · activa o silencia los comentarios\nLuna repetir · lee la última reacción\nLuna pregunta · esperá el aviso y decí la pregunta en español. Se envía como texto al proveedor elegido.\nLuna nuevo video · borra el hilo y reinicia el seguimiento activo\nLuna cerrar · cierra el panel y el micrófono\n\nEl acceso Luna - Voz inicia el oyente minimizado. Usá auriculares para evitar que los parlantes activen órdenes.',parent=self.root)
  def show_panel(self):
   self.root.deiconify();self.root.lift()
  def commands(self):
@@ -130,15 +134,17 @@ class Panel:
    elif k=='reset' and self.flow:self.pause();self.switch()
    elif k=='quit':self.close();return
    elif k=='ask':
-    self.show_panel();self.voice_label.set('Decí tu pregunta ahora · Se enviará como texto a Plus' if self.flow else 'Primero iniciá el video')
+    self.show_panel();self.voice_label.set('Decí tu pregunta ahora · Se enviará como texto al proveedor elegido' if self.flow else 'Primero iniciá el video')
    elif k=='question' and self.flow and not self.queued:
     self.queued=text[:900];self.note('VOS · VOZ',self.queued)
 
  def worker(self):
   asyncio.set_event_loop(self.loop)
   try:
-   self.provider=verify()
-   self.loop.create_task(self.prepare())
+   if not remote:
+    self.provider=verify()
+    self.loop.create_task(self.prepare())
+   else:self.provider=None
    self.events.put(('ready',None,None))
    if not self.closing:self.loop.run_forever()
   except Exception as exc:self.events.put(('error',-1,str(exc)[:160]))
@@ -169,7 +175,7 @@ class Panel:
   self.toggle.configure(text='▶  Iniciar')
  def switch(self):
   if self.flow:self.pause();return
-  if not self.ready:self.status.set('Esperá a que Codex esté verificado.');return
+  if not self.ready:self.status.set('Esperá a que el proveedor esté listo.');return
   try:self.flow=Flow(self.lang.get())
   except Exception as e:self.status.set(str(e));return
   self.n=0;self.queued='';self.last=0;self.next=time.monotonic()+3.6;self.recent=0;self.lang.configure(state='disabled')
@@ -188,7 +194,8 @@ class Panel:
   self.source_time=self.flow.frames[-1][0]
   imgs,scene=self.flow.sequence(since,quick=quick)
   self.sent_voice=self.flow.last_voice;self.last=now;self.queued='';self.busy=True;token=self.epoch;self.status.set('Luna está respondiendo · sigue la captura')
-  self.future=asyncio.run_coroutine_threadsafe(asyncio.wait_for(answer(self.provider,imgs,q,self.hilo.context(self.flow,now),scene),65),self.loop)
+  clip=[(t-self.flow.start,v,b) for t,v,b in list(self.flow.frames) if t>=now-10] if remote and remote["video"] else []
+  self.future=asyncio.run_coroutine_threadsafe(asyncio.wait_for(answer(self.provider,imgs,q,self.hilo.context(self.flow,now),scene,clip),155 if remote else 65),self.loop)
   def receive(f):
    if f.cancelled():return
    try:self.events.put(('reply',token,(q,f.result())))
@@ -205,7 +212,7 @@ class Panel:
   while not self.events.empty():
    kind,token,data=self.events.get()
    if kind=='ready':
-    self.ready=True;self.status.set('Listo · GPT-6 Luna con ChatGPT Plus');continue
+    self.ready=True;self.status.set('Configurado · Colab / Kaggle' if remote else 'Listo · GPT-6 Luna con ChatGPT Plus');continue
    if token not in (-1,self.epoch):continue
    self.busy=False
    if kind=='error':
@@ -244,5 +251,12 @@ class Panel:
    if self.n>=30:self.pause();self.note('PAUSA','30 análisis completados. Pulsá Iniciar para continuar.');return
    self.send('');self.next=now+int(self.freq.get().split()[0]);self.n+=1
 def main():
- root=tk.Tk();Panel(root);root.mainloop()
+ global remote
+ root=tk.Tk()
+ if "--texto" in sys.argv or "--gradio" in sys.argv:
+  root.withdraw()
+  remote=notebook["configure"](root,"--gradio" in sys.argv)
+  if not remote:root.destroy();return
+  root.deiconify()
+ Panel(root);root.mainloop()
 if __name__=='__main__':main()

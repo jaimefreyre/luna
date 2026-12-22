@@ -60,3 +60,18 @@ npm.cmd install --prefix "$env:LOCALAPPDATA\FreefallCLI\chess-tools" stockfish@1
 ## Pruebas
 
 Ejecutá `py -3.13 -I luna_windows/test_luna.py` para probar comandos y pausas sin iniciar una sesión. En la instalación, ejecutá diagnostico.py con el Python del entorno para comprobar la actualización de imágenes en Firefox.
+
+## Colab y Kaggle opcionales
+
+Abrí Luna-Notebook.cmd desde FreefallCLI. Elegí un servidor propio ya iniciado. El modo habitual de Luna sigue usando Plus. Estos conectores son independientes de la suscripción y usan los recursos de tu servidor. No contrates recursos de pago para probarlos.
+
+* **T** usa la URL HTTPS de un servidor compatible con Chat Completions, el nombre del modelo y la clave del servidor. Envía texto con la conversación reciente, el diálogo transcrito y el movimiento estimado. También acepta HTTP en localhost para desarrollo.
+* **V** usa un servidor Gradio compatible con el notebook de CineJuntos. Pegá el enlace temporal de gradio.live y su clave de sesión. El cliente llama a /gradio_api/call/scene con la clave y un JSON serializado. Incluye un MP4 silencioso de hasta diez segundos, transcripción, pregunta y contexto. Espera un evento complete con una cadena JSON que contenga answer.
+
+Comprobá el destino antes de aceptar. No ingreses credenciales de GitHub, ChatGPT ni de tu cuenta de Kaggle. Los secretos se mantienen en memoria. Se inicia en Preguntas. Abrí el video flotante en Firefox, pulsá Iniciar y esperá unos segundos antes de preguntar. Elegir una frecuencia activa envíos periódicos. Detener frena la captura, pero una consulta enviada puede terminar en el servidor. Cerrá el panel para cambiar de proveedor y apagá el notebook al terminar.
+
+Los scripts y notebooks personales de despliegue se conservan fuera del repositorio público. Para probar ambos protocolos sin conexión ejecutá desde la raíz con el Python del entorno instalado:
+
+~~~powershell
+& "$env:LOCALAPPDATA\FreefallCLI\Scripts\python.exe" -I luna_windows/test_notebook.py
+~~~
