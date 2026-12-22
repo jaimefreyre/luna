@@ -22,11 +22,15 @@ Usá Python 3.13 con Tk, el iniciador py y Codex instalado desde Microsoft Store
   & $p -m pip install -r luna_windows/requirements.txt
   if ($LASTEXITCODE) { throw "Error en dependencias de Luna" }
   Get-ChildItem luna_windows -File | Copy-Item -Destination $d -ErrorAction Stop
+  & $p -I "$d\vosk-get.py"
+  if ($LASTEXITCODE) { throw "Error en modelos Vosk" }
   & $p -I "$d\whisper-get.py"
 }
 ~~~
 
-La última línea descarga Whisper Tiny de Systran desde Hugging Face para detección automática. Para el micrófono y los modos manuales descargá [los modelos Vosk](https://alphacephei.com/vosk/models) y descomprimilos dentro de `%LOCALAPPDATA%\FreefallCLI\.models` con las carpetas `vosk-model-small-es-0.42` y `vosk-model-small-en-us-0.15`. No hace falta instalar IACINE.
+## Integración de IACINE
+
+Luna conserva el reconocimiento local de voz para órdenes y diálogo en español e inglés. Instala Vosk y SoundDevice en su propio entorno. El instalador descarga los [modelos Vosk](https://alphacephei.com/vosk/models) y verifica sus sumas SHA-256 antes de extraerlos en la carpeta .models. Whisper Tiny de Systran se descarga desde Hugging Face para la detección automática. El código no necesita la instalación de CineJuntos. No se distribuyen grabaciones, modelos binarios, notebooks ni proveedores externos de IACINE.
 
 ## Mirar juntos
 

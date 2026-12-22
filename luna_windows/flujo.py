@@ -2,7 +2,6 @@ import os,pathlib,time,threading,collections,sys,io,json,math
 from PIL import Image,ImageChops,ImageStat,ImageDraw,ImageGrab
 import win32gui as w,win32process
 ROOT=pathlib.Path(__file__).resolve().parent
-CINE=ROOT
 def window():
  handles=[]
  def add(h,_):
@@ -17,7 +16,7 @@ def recognizer(lang):
  import vosk
  vosk.SetLogLevel(-1)
  model='vosk-model-small-es-0.42' if lang=='ES' else 'vosk-model-small-en-us-0.15'
- return vosk.KaldiRecognizer(vosk.Model(str(CINE/'.models'/model)),16000)
+ return vosk.KaldiRecognizer(vosk.Model(str(ROOT/'.models'/model)),16000)
 _model=None
 _model_lock=threading.Lock()
 def load_auto():

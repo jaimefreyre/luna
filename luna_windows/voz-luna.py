@@ -1,6 +1,5 @@
 import os,sys,json,time,threading,queue,pathlib
 ROOT=pathlib.Path(__file__).resolve().parent
-CINE=ROOT
 COMMANDS={'abrir':'open','abre':'open','abrir luna':'open','iniciar':'start','empezar':'start','detener':'stop','pausa':'stop','parar':'stop','silencio':'mute','hablar':'speak','repetir':'repeat','pregunta':'ask','cerrar':'quit','apagar micrófono':'off','nuevo video':'reset'}
 def command(text):
  text=' '.join(text.lower().split())
@@ -9,7 +8,7 @@ def command(text):
 def make_rec():
  import vosk
  vosk.SetLogLevel(-1)
- m=vosk.Model(str(CINE/'.models/vosk-model-small-es-0.42'))
+ m=vosk.Model(str(ROOT/'.models/vosk-model-small-es-0.42'))
  return vosk.KaldiRecognizer(m,16000,json.dumps(['luna '+k for k in COMMANDS]+['[unk]'],ensure_ascii=False)),m
 def speaker():
  import win32com.client
