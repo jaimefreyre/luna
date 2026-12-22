@@ -1,0 +1,9 @@
+windows-capture==2.0.1
+sinary-winaudio==0.1.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+faster-whisper==1.2.1
+playwright==1.66.1
+chess==1.11.2
+vosk==0.3.45
+sounddevice==0.5.6

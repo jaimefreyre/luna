@@ -1275,7 +1275,7 @@ def cmd_run(args) -> int:
     from .safety.acting import AgentActing
 
     try:
-        return asyncio.run(_run_async(args, cfg))
+        return getattr(args, 'session_runner', asyncio).run(_run_async(args, cfg))
     except KeyboardInterrupt:
         print("\nstopped (Ctrl+C); held keys released")
         return 130

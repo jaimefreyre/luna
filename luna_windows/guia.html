@@ -1,0 +1,106 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freefall y Luna · Taller de Windows</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f0;color:#142d30;font:17px/1.55 'Segoe UI',sans-serif}main,nav{max-width:940px;margin:auto;padding:0 24px}header{background:#103338;color:#fcf9ef;padding:38px 0 30px}small{letter-spacing:2px;font-weight:700;color:#8ee6ce}h1{font:clamp(36px,6vw,63px)/1.07 Georgia;margin:15px 0}header p{max-width:660px}nav{display:flex;flex-wrap:wrap;gap:8px;padding-top:18px}nav a,button{background:#d7ece1;border-radius:20px;padding:6px 14px;text-decoration:none;border:none;font:600 14px 'Segoe UI';color:#104840;cursor:pointer}a{color:#116857}section{margin:22px 0;background:white;border:1px solid #dbe4dd;padding:clamp(18px,4vw,36px);border-radius:18px}h2{font:32px Georgia;margin:0 0 15px}h3{margin-top:26px}li{margin-bottom:9px}code{font: .91em Consolas,monospace;background:#edf3ee;padding:2px 5px;overflow-wrap:anywhere}pre{border-radius:12px;padding:16px;background:#12353a;color:#eef7ed;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.6 Consolas,monospace}aside{background:#fff4d8;border-left:4px solid #c1871f;padding:13px 18px;margin:16px 0}td,th{padding:11px 6px;border-bottom:1px solid #dde8e1;text-align:left;vertical-align:top}table{border-collapse:collapse;width:100%}input{padding:10px;width:100%;font-size:16px;margin:4px 0 10px;border:1px solid #9abbb3;border-radius:6px}summary{cursor:pointer;padding:10px 0;font-weight:600}footer{padding:15px 0 55px} @media print{nav,button{display:none}section{break-inside:auto}pre{border:1px solid #aaa}*{background:white!important;color:black!important}}
+</style><header><main><small>TALLER LOCAL &nbsp; / &nbsp; WINDOWS · 01</small><h1>Freefall y Luna</h1><p>Cómo mirar un video con Luna, controlar una aplicación con Freefall y agregar tus propios comandos. Guía para la instalación local con Python 3.13 y ChatGPT Plus.</p></main></header>
+<nav><a href="#luna">01 Ver juntos</a><a href="#voz">Voz y contexto</a><a href="#freefall">02 Control real</a><a href="#base">03 CLI original</a><a href="#taller">04 Crear comandos</a><a href="#codigo">05 Código</a><a href="#fallas">06 Diagnóstico</a></nav>
+<main><section id="luna"><h2>01 · Seguir un video de Firefox</h2>
+<ol><li>Reproducí el video en Firefox y activá <b>Imagen en imagen</b> desde el reproductor. Dejá una sola ventana flotante abierta y sin minimizar. Podés moverla.</li><li>Abrí <b>Luna - Ver juntos</b> en el escritorio. También podés escribir <code>/luna</code> en nuestro lanzador. Esperá la comprobación de Codex.</li><li>Dejá <b>Auto</b> para detectar el idioma localmente con Whisper Tiny. Luna responde en español. Si querés fijar un idioma elegí ES o EN, o No para desactivar el audio. Activá Mostrar transcripción original para ver lo reconocido sin traducir. Elegí 5, 8, 12, 20 o 35 segundos entre comentarios, o <b>Preguntas</b> si preferís decidir cuándo consultar.</li><li>Pulsá <b>Iniciar</b>. Mirá la miniatura y el indicador de fps. Con movimiento, el contador de cuadros distintos debe avanzar. Si cambia la imagen y ves 0 fps durante varios segundos, pasá al diagnóstico.</li><li>Preguntá, por ejemplo, «¿Qué hizo justo antes de que cambiara la escena?». Pulsá Enter. Una pregunta puede esperar a que termine la respuesta previa. Para cambiar el idioma, detené e iniciá de nuevo.</li><li>Pulsá <b>Detener</b> o Esc con el panel enfocado. Cerrá la ventana al terminar. Si cambiás de video, detené y reiniciá para separar los contextos.</li></ol>
+<aside>La vista previa se actualiza localmente. Cada consulta envía a Luna una secuencia de hasta 20 muestras, una ampliación de la última imagen, texto transcrito y contexto reciente. El audio incluye potencialmente otras pestañas de Firefox. El micrófono es opcional y se usa para controlar Luna o dictar una pregunta. El modo Preguntas conserva la captura local mientras está iniciado.</aside>
+<p>El panel guarda en memoria unos 40 segundos de imágenes, usa hasta 30 segundos para una pregunta y conserva cuatro intercambios recientes. Los tiempos de respuesta dependen de Codex. Los modos de 5 y 8 segundos usan cuatro vistas recientes para responder más rápido y pueden gastar cuota más rápido. Es el intervalo mínimo entre consultas, no una promesa de respuesta instantánea. Cada comentario indica su demora desde la última imagen de referencia. La detección necesita voz clara y puede tardar al cambiar de idioma. Hay una pausa tras 30 análisis automáticos. La detección de movimiento es aproximada y no identifica personas. Una imagen quieta puede ser una pausa real.</p></section>
+<section id="voz"><h2>Conversar con Luna y usar la voz</h2>
+<p>En una misma sesión Luna conserva notas sobre el tema y las ideas pendientes, diálogo reciente y los últimos intercambios en memoria. Espera si falta el remate y puede omitir comentarios. El intervalo indica cuándo volver a evaluar la escena. La detección es aproximada. Para reiniciar el contexto, detené el seguimiento y volvé a iniciar.</p>
+<p>Para abrir el panel con voz, ejecutá una vez <b>Luna - Voz</b> en el escritorio. Inicia minimizado y activa el micrófono local y la lectura. Esperá unos segundos y decí <b>Luna abrir</b>. Si cerraste la aplicación completamente, necesitás volver a abrir ese acceso. No se inicia al prender Windows.</p>
+<p>También podés usar <b>Luna - Ver juntos</b> con el micrófono apagado y activar solo <b>Leer en voz alta</b>. Abrí una sola instancia. Con auriculares evitás que el sonido del programa llegue al micrófono.</p>
+<table><tr><th>Decí</th><th>Resultado</th></tr>
+<tr><td>Luna abrir</td><td>Muestra el panel minimizado.</td></tr>
+<tr><td>Luna iniciar</td><td>Inicia el seguimiento del reproductor de Firefox y las consultas a Plus.</td></tr>
+<tr><td>Luna pregunta</td><td>Esperá el aviso y hacé una pregunta breve en español. La transcripción se envía al modelo con contexto. Ejemplo: ¿Por qué fue irónico lo que dijo recién?</td></tr>
+<tr><td>Luna silencio / Luna hablar</td><td>Desactiva o activa la lectura de los comentarios. No detiene el análisis.</td></tr>
+<tr><td>Luna repetir</td><td>Lee la última intervención.</td></tr>
+<tr><td>Luna pausa</td><td>Detiene el seguimiento. El micrófono sigue escuchando comandos.</td></tr>
+<tr><td>Luna cerrar</td><td>Cierra el panel y apaga el micrófono.</td></tr></table>
+<p>Los comandos se reconocen en español localmente con Vosk. Mientras Luna habla, usá los botones para interrumpirla. Para apagar solo el micrófono, desmarcá la casilla correspondiente. La voz de Windows funciona sin una API de audio. Los archivos que definen el comportamiento son <code>sentido.py</code> y <code>voz-luna.py</code>.</p></section><section id="freefall"><h2>02 · Usar nuestra versión</h2><p>Abrí <b>Freefall - Control real con ChatGPT Plus</b>. Cada línea es una tarea. Dejá la terminal abierta para aprovechar la conexión. Enter vacío la cierra. El panel de Luna es independiente.</p>
+<table><tr><th>Escribí</th><th>Qué sucede</th></tr>
+<tr><td><code>/luna</code> o <code>/video</code></td><td>Abre el panel. Elegí Iniciar para comenzar.</td></tr>
+<tr><td><code>/buscar eclipses</code></td><td>Abre Google y resume lo visible. La consulta va a Google. Comprobá las fuentes antes de usar la respuesta.</td></tr>
+<tr><td><code>/miscomandos</code></td><td>Lista las búsquedas personalizadas. Probá <code>/aprender ajedrez</code> o <code>/fuentes Python</code>.</td></tr>
+<tr><td><code>/jugar</code> y <code>/jugada</code></td><td>Abre el tres en raya y permite pedir una recomendación en otra línea.</td></tr>
+<tr><td><code>/autojugar</code></td><td>Juega una partida contra la computadora en Edge.</td></tr>
+<tr><td><code>/ajedrez</code></td><td>Terra elige entre jugadas de Stockfish. La partida se guarda en <code>partidas</code> dentro de FreefallCLI.</td></tr>
+<tr><td>Una instrucción sin barra</td><td>Puede controlar el escritorio real. Revisá la tarea antes de escribir <code>live</code>. Las capturas del escritorio pueden incluir otras ventanas.</td></tr></table>
+<p>En una tarea real, leé cada solicitud de confirmación. Respondé <code>y</code> solo si coincide con tu intención. Para detener la tarea pulsá <b>Esc dos veces en un segundo</b>. En Windows revisá siempre el foco después de una confirmación. Evitá datos privados en pantalla.</p>
+</section>
+<section id="base"><h2>03 · Conocer la CLI de Freefall</h2><p>El paquete instalado es Freefall 0.3.0 con ajustes locales. Sus comandos normales se ejecutan en <b>PowerShell</b>. Los comandos con barra pertenecen al lanzador local. En una ventana de PowerShell, ejecutá este bloque primero y mantenela abierta para los demás ejemplos.</p>
+<pre>$ff = Join-Path $env:LOCALAPPDATA 'FreefallCLI'
+$py = Join-Path $ff 'Scripts\python.exe'
+$cli = Join-Path $ff 'Scripts\freefall.exe'
+Set-Location $ff
+&amp; $cli --version
+&amp; $cli --help
+&amp; $cli run --help</pre>
+<p>Primera práctica. La demo captura la pantalla local, simula los movimientos y muestra el resultado sin pedirle nada a un modelo remoto.</p>
+<pre>&amp; $cli run --provider fake:demo --decider local --dry-run --text "hola"</pre>
+<p>Para ver la configuración y las dependencias instaladas:</p>
+<pre>&amp; $cli doctor
+&amp; $py -m pip check
+codex login status</pre>
+<p>Para usar el perfil Plus validado de esta instalación, abrí el lanzador con el acceso directo o desde esta misma terminal.</p>
+<pre>&amp; "$ff\Freefall-Control-Real.cmd"</pre>
+<aside>La CLI directa no ejecuta todas las verificaciones del lanzador local. Usá el acceso del escritorio para Plus. No pegues claves en los archivos de ejemplos. Las consultas consumen cuota del plan.</aside></section>
+<section id="taller"><h2>04 · Creá tu primer comando</h2><p>El archivo <code>mis-comandos.json</code> permite crear atajos de búsqueda. Se lee en cada consulta. Los atajos solo producen búsquedas. No ejecutan código ni órdenes de Windows.</p>
+<ol><li>Creá una copia y abrí el archivo desde PowerShell después del bloque inicial del paso 03.</li></ol>
+<pre>$copia = Join-Path $ff ("comandos-" + (Get-Date -Format yyyyMMdd-HHmmss) + ".json")
+Copy-Item "$ff\mis-comandos.json" $copia
+notepad "$ff\mis-comandos.json"</pre>
+<p>2. Editá este ejemplo en la guía. El generador arma un archivo completo de tres comandos. Si ya agregaste otros, conservá sus líneas al copiar.</p>
+<label>Nombre del atajo<input id="alias" value="/receta"></label>
+<label>Plantilla con un marcador<input id="pattern" value="receta fácil de {tema} con ingredientes y pasos"></label>
+<pre id="json"></pre><p id="example"></p>
+<p>3. Guardá en UTF-8, con comillas dobles y sin coma después del último elemento. Volvé al lanzador, escribí <code>/miscomandos</code> y probá el ejemplo. El generador solo prepara texto en esta página. No escribe en tu PC.</p>
+<p>4. Para volver al archivo anterior, usá esta orden en la misma sesión de PowerShell. Reemplaza la versión editada.</p>
+<pre>Copy-Item -LiteralPath $copia -Destination "$ff\mis-comandos.json"</pre></section>
+<section id="codigo"><h2>05 · Modificar el código con una copia de prueba</h2><p>El directorio principal es <code>%LOCALAPPDATA%\FreefallCLI</code>. Podés pegarlo en la barra del Explorador.</p>
+<table><tr><th>Archivo</th><th>Qué buscar</th></tr><tr><td>live.py</td><td>Inicio de sesión, expandir, prepare y run_session. Aquí se interpretan las barras.</td></tr><tr><td>luna.py</td><td>Panel, intervalos, historial y prompt de answer. La función verify lee el bloque de verificación de live.py.</td></tr><tr><td>flujo.py</td><td>Flow.video recibe cuadros de Windows, sound transcribe y sequence reúne la secuencia. cine-path.txt apunta a IACINE.</td></tr><tr><td>tres.py y ajedrez.py</td><td>Adaptadores para los dos juegos, limitados al tablero y al rival de la computadora.</td></tr><tr><td>Lib\site-packages\freefall</td><td>Paquete instalado. cli.py permite reutilizar la sesión y providers\chatgpt.py valida Codex en Windows y la cuenta Plus. Una reinstalación puede sobrescribir esos cambios.</td></tr></table>
+<h3>Ejercicio A · Un comando local sin IA</h3><p>Hacé una copia junto a los originales para conservar las rutas relativas. Estos comandos crean un archivo de laboratorio nuevo. Si ya existe, elegí otro nombre.</p>
+<pre>Copy-Item "$ff\live.py" "$ff\laboratorio.py" -NoClobber
+notepad "$ff\laboratorio.py"</pre>
+<p>Buscá la línea <code>task=expandir(task)</code> dentro de <code>while task:</code>. Justo antes pegá estas líneas. El primer <code>if</code> debe quedar alineado con <code>task=expandir(task)</code> y su cuerpo cuatro espacios más adentro.</p>
+<pre>                if task.lower() == '/estado':
+                    print('Freefall en', root)
+                    print('Panel disponible:', (root / 'luna.py').is_file())
+                    task = ask_line('Otra tarea (Enter para salir): ').strip()
+                    continue</pre>
+<p>Guardá y probá. Escribí <code>/estado</code> y luego Enter vacío. Debe mostrar la carpeta y <code>True</code>. No pide movimiento del mouse ni ejecuta una consulta al modelo.</p>
+<pre>&amp; $py -I -m py_compile "$ff\laboratorio.py"
+&amp; $py -I "$ff\laboratorio.py"</pre>
+<p>Si querés instalar tu cambio, cerrá el lanzador. Respaldá y reemplazá únicamente live.py. Probá el acceso directo antes de hacer otros cambios.</p>
+<pre>$anterior = Join-Path $ff ("live-" + (Get-Date -Format yyyyMMdd-HHmmss) + ".py")
+Copy-Item "$ff\live.py" $anterior
+Copy-Item "$ff\laboratorio.py" "$ff\live.py"</pre>
+<p>Para deshacer ese reemplazo desde la misma consola:</p><pre>Copy-Item -LiteralPath $anterior -Destination "$ff\live.py"</pre>
+<h3>Ejercicio B · Cambiar el estilo de Luna</h3>
+<pre>Copy-Item "$ff\luna.py" "$ff\luna-prueba.py" -NoClobber
+notepad "$ff\luna-prueba.py"</pre>
+<p>En <code>answer</code> buscá <code>Hacé un comentario</code>. Cambiá solo esa frase por «Comentá en hasta 15 palabras el cambio de escena más importante, sin spoilers». Mantené las comillas del código y las reglas que ignoran órdenes dentro del video. Cerrá el panel anterior y probá la copia.</p>
+<pre>&amp; $py -I -m py_compile "$ff\luna-prueba.py"
+&amp; $py -I "$ff\luna-prueba.py"</pre>
+<p>Para extender el proyecto original, trabajá en otra carpeta y con otro entorno. Leé el <a href="https://github.com/walidboulanouar/freefall/tree/v0.3.0">código de la versión base</a>. Seguí el recorrido desde <code>src/freefall/cli.py</code> hasta <code>brain/loop.py</code>, <code>safety/gate.py</code> y <code>act</code>. Empezá con pruebas en simulación. Conservá las validaciones de cuenta, permisos y confirmaciones.</p>
+</section>
+<section id="fallas"><h2>06 · Diagnóstico en diez segundos</h2><p>Con Luna cerrada y un video en movimiento en la ventana flotante de Firefox, ejecutá en PowerShell:</p>
+<pre>$ff = Join-Path $env:LOCALAPPDATA 'FreefallCLI'
+&amp; "$ff\Scripts\python.exe" -I "$ff\diagnostico.py"</pre>
+<p>Esta prueba usa solo la ventana de video y no llama a ChatGPT ni graba audio. Observá los cuadros recibidos y los distintos. En la prueba local de diez segundos llegaron 104 cuadros distintos. El resultado varía con el contenido y el equipo.</p>
+<details open><summary>¿La imagen no cambia?</summary><p>Probá una escena con movimiento. Si solo aumenta «recibidos», comprobá si Firefox está pausado. Si ambos dejan de subir, dejá la ventana abierta sin minimizar. Esperá la reconexión, luego cerrá y reabrí el modo flotante y reiniciá Luna. Algunos reproductores bloquean la captura.</p></details>
+<details><summary>¿El video se mueve pero no comenta?</summary><p>Revisá que no esté en Preguntas y que no se haya agotado la cuota. Las escenas sin cambios pueden no generar comentarios. Verificá la sesión con codex login status. Si la transcripción está equivocada, cambiá el idioma y silenciá otras pestañas.</p></details>
+<details><summary>¿No abre la ventana?</summary><p>En PowerShell ejecutá el siguiente bloque para ver el mensaje de error. Si compartís el error, omití información privada.</p>
+<pre>$ff = Join-Path $env:LOCALAPPDATA 'FreefallCLI'
+&amp; "$ff\Scripts\python.exe" -I "$ff\luna.py"</pre></details>
+</section><footer>Guía local · Podés guardarla como PDF con Ctrl + P. Los ejemplos de PowerShell se copian como texto y se ejecutan solo cuando vos los pegás.</footer></main>
+<script>
+const get=id=>document.getElementById(id);
+function preview(){let k=get('alias').value.trim(),v=get('pattern').value.trim(),o={'/aprender':'tutorial paso a paso en español sobre {tema}','/fuentes':'documentación oficial de {tema}'};
+let ok=/^\/[a-z][a-z0-9_-]{0,30}$/.test(k)&&v.split('{tema}').length===2&&v.length<300&&!Object.hasOwn(o,k)&&!['/buscar','/jugar','/autojugar','/jugada','/luna','/video','/ajedrez','/miscomandos'].includes(k);
+if(ok)o[k]=v;get('json').textContent=JSON.stringify(o,null,2);get('example').textContent=ok?k+' empanadas → '+v.replace('{tema}','empanadas'):'Elegí otro nombre con barra y minúsculas, y colocá {tema} una sola vez.'}
+preview();document.querySelectorAll('input').forEach(x=>x.oninput=preview);
+document.querySelectorAll('pre').forEach(p=>{let b=document.createElement('button');b.textContent='Copiar';b.onclick=async()=>{try{await navigator.clipboard.writeText(p.textContent);b.textContent='Copiado'}catch{let r=document.createRange();r.selectNodeContents(p);getSelection().removeAllRanges();getSelection().addRange(r);b.textContent='Usá Ctrl + C'}setTimeout(()=>b.textContent='Copiar',2000)};p.after(b)})
+</script></html>
