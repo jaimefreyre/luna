@@ -2,7 +2,9 @@
 
 Luna es un **fork independiente de [Freefall](https://github.com/walidboulanouar/freefall)** basado en [v0.3.0](https://github.com/walidboulanouar/freefall/tree/v0.3.0). Conserva la [licencia MIT](LICENSE) y la [documentación original](README.freefall.md). El proveedor de ChatGPT incorpora el trabajo de [Freefall #633](https://github.com/walidboulanouar/freefall/pull/633) para Windows y comprueba que la cuenta sea Plus.
 
-Luna acompaña videos de Firefox con comentarios en español y responde preguntas sobre el diálogo. También incluye una consola de control del escritorio con sesión reutilizable de Codex, búsquedas y juegos contra la computadora.
+Luna reúne chat, búsqueda, control de Windows, juegos y seguimiento de videos de Firefox en un panel. Podés elegir el modelo, escribir o dictar, y activar comentarios por voz.
+
+**Si Luna ya está instalada**, abrí **Luna - Freefall** en el escritorio o ejecutá **Luna.cmd** en la carpeta de instalación. La guía incluye las rutas de Windows, el mapa del código y cómo actualizar desde GitHub conservando tus configuraciones. [Guía de Luna en Windows](docs/guia-windows.md) · [Actualizar una instalación existente](docs/guia-windows.md#actualizar-una-instalación-existente)
 
 ## Panel unificado
 
@@ -16,13 +18,15 @@ Abrí **Luna.cmd** en la carpeta de instalación. Pulsá el nombre del modelo pa
 | Juegos | Elegí Ajedrez o Tres en raya para jugar contra la computadora. Tablero abre la página de tres en raya y Sugerir lee el tablero visible. |
 | Video | Abrí Imagen en imagen en Firefox, elegí el idioma y la frecuencia y pulsá Iniciar. Salir de esta sección detiene la captura. |
 
-Para controlar la PC y jugar elegí **Codex Plus** con un modelo visual. El panel conserva el modelo elegido para ambas tareas. La consola independiente sigue usando Terra para ajedrez por defecto. Escribí `live` en el diálogo de Freefall solo después de revisar la orden. Si no contestás se cancela. Atendé las confirmaciones adicionales y pulsá Esc dos veces en un segundo para interrumpir el control real.
+Para controlar la PC a partir de lo que aparece en pantalla y jugar, elegí **Codex Plus** con un modelo visual. **DeepSeek gratuito** de OpenCode también admite tareas individuales de PC. Puede abrir aplicaciones admitidas, escribir texto literal y hacer clic con coordenadas explícitas. La consola independiente sigue usando Terra para ajedrez por defecto. Escribí `live` en el diálogo de Freefall solo después de revisar la orden. Si no contestás se cancela. Atendé las confirmaciones adicionales y pulsá Esc dos veces en un segundo para interrumpir el control real.
 
-Para dictar, marcá **Micrófono**, decí «Luna orden», hacé una pausa y esperá el aviso antes de hablar. Revisá el texto y pulsá Ejecutar. «Luna buscar» y «Luna pregunta» esperan una segunda frase. También podés decir «Luna ajedrez», «Luna tres en raya», «Luna video», «Luna iniciar» o «Luna pausa». Las autorizaciones de escritorio siempre requieren intervención manual. El navegador, las aplicaciones controladas y el video conservan sus propias ventanas.
+Pulsá **Dictar** para llenar el campo con tu voz, revisá el texto y pulsá Enter. En **PC** también podés activar **Micrófono**, decir «Luna orden» y dictar la tarea antes de pulsar Ejecutar. «Luna buscar» y «Luna pregunta» esperan una segunda frase. También podés decir «Luna ajedrez», «Luna tres en raya», «Luna video», «Luna iniciar» o «Luna pausa». Las autorizaciones de escritorio siempre requieren intervención manual. El navegador, las aplicaciones controladas y el video conservan sus propias ventanas.
+
+Con **Conversación por voz continua**, Luna vuelve a escuchar al terminar de responder. Iniciá con «Luna pregunta» y esperá **Escuchando** entre turnos. La memoria de la sesión conserva las últimas preguntas y respuestas, el contexto de video y el tiempo de seguimiento. Podés limpiarla con **Borrar contexto**.
 
 ## Instalación en Windows x64
 
-Usá Python 3.13 con Tk, el iniciador py y Codex instalado desde Microsoft Store con sesión de ChatGPT Plus. Ejecutá este bloque en PowerShell desde la raíz del repositorio. Está pensado para una instalación nueva. Si ya usás FreefallCLI, conservá esa instalación.
+Usá Python 3.13 con Tk, el iniciador py y Codex instalado desde Microsoft Store con sesión de ChatGPT Plus. Ejecutá este bloque en PowerShell desde la raíz del repositorio. Está pensado para una instalación nueva. Para una instalación existente, seguí el [procedimiento de actualización](docs/guia-windows.md#actualizar-una-instalación-existente).
 
 ~~~powershell
 & {
