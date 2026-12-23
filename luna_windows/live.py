@@ -10,6 +10,7 @@ if($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike '*OpenAI OpCo
 $file
 """
 root=pathlib.Path(__file__).parent
+panel_model=globals().get('panel_model','')
 os.chdir(root)
 
 start=time.perf_counter()
@@ -121,7 +122,7 @@ def browser_image(task):
 
 def run_session(task):
     previous=None
-    with asyncio.Runner() as runner:
+    with globals().get('panel_runner',asyncio.Runner)() as runner:
         try:
             while task:
                 task=expandir(task)
@@ -129,20 +130,20 @@ def run_session(task):
                     task=ask_line('Otra tarea (Enter para salir): ').strip()
                     continue
                 if task.lower() in ('/luna','/video'):
-                    subprocess.Popen([str(root/'Scripts/pythonw.exe'),'-I',str(root/'luna.py')],cwd=root)
+                    subprocess.Popen([str(root/'Scripts/pythonw.exe'),'-I',str(root/'luna.py'),'--video'],cwd=root)
                     print('Panel Luna abierto. Pulsa Iniciar con Firefox en imagen en imagen.')
                     task=ask_line('Otra tarea (Enter para salir): ').strip()
                     continue
                 if task.lower()=='/ajedrez':
                     import runpy
                     if not chatgpt.trusted_executable(exe): raise SystemExit('Codex no verificado')
-                    if runpy.run_path(str(root/'ajedrez.py'))['game'](runner,root):return 1
+                    if runpy.run_path(str(root/'ajedrez.py'))['game'](runner,root,panel_model):return 1
                     task=ask_line('Otra tarea (Enter para salir): ').strip()
                     continue
                 if task.lower()=='/autojugar':
                     import runpy
                     if not chatgpt.trusted_executable(exe): raise SystemExit('Codex no verificado')
-                    if runpy.run_path(str(root/'tres.py'))['game'](runner,root):return 1
+                    if runpy.run_path(str(root/'tres.py'))['game'](runner,root,panel_model):return 1
                     task=ask_line('Otra tarea (Enter para salir): ').strip()
                     continue
                 url,prompt=prepare(task)
@@ -163,7 +164,7 @@ def run_session(task):
                                 continue
                             MSSBackend.grab=lambda self,display,max_edge: frame.copy()
                             flags+=['--max-turns','1','--capture-backend','mss']
-                        args=build_parser().parse_args(['run','--provider','chatgpt:','--decider','local',*flags,'--text='+prompt])
+                        args=build_parser().parse_args(['run','--provider','chatgpt:'+panel_model,'--decider','local',*flags,'--text='+prompt])
                         args.session_runner=runner
                         rc=args.func(args)
                     finally:

@@ -38,7 +38,7 @@ class Chess:
   if self.read()!=signature(self.b):raise RuntimeError('No es la posicion inicial')
   self.snap()
   self.sf=chess.engine.SimpleEngine.popen_uci([shutil.which('node.exe') or 'node.exe',str(self.base/'chess-tools/node_modules/stockfish/bin/stockfish-19-lite-single.js')],timeout=10)
-  print('IA rival: Simple Chess AI, profundidad 1. Blancas: Terra +',self.sf.id['name'],flush=True)
+  print('IA rival: Simple Chess AI, profundidad 1. Blancas:',MODEL,'+',self.sf.id['name'],flush=True)
  def read(self):
   if self.page.url!=URL or self.page.locator('#search-depth').input_value()!='1' or self.grid.locator('[data-square]').count()!=64:raise RuntimeError('Cambio de tablero')
   pieces=self.grid.locator('[data-square] img[data-piece]').evaluate_all('imgs=>imgs.map(i=>[i.parentElement.dataset.square,i.dataset.piece])')
@@ -54,7 +54,7 @@ class Chess:
   return [(r['pv'][0].uci(),b.san(r['pv'][0]),str(r['score'].white())) for r in rows]
  def save(self):
   g=chess.pgn.Game.from_board(self.b)
-  g.headers.update(Event='Freefall LIVE',Site=URL,Date=datetime.date.today().strftime('%Y.%m.%d'),White='Freefall - GPT-6.1 Terra + Stockfish 19 Lite',Black='Simple Chess AI depth 1',Round='1')
+  g.headers.update(Event='Freefall LIVE',Site=URL,Date=datetime.date.today().strftime('%Y.%m.%d'),White='Freefall - '+MODEL+' + Stockfish 19 Lite',Black='Simple Chess AI depth 1',Round='1')
   if self.final:g.headers['Result']=self.final
   (self.dest/'partida.pgn').write_text(str(g)+'\n',encoding='utf8')
  def play(self,fen,m):
@@ -109,14 +109,16 @@ class Chess:
   if hasattr(self,'sf'):self.sf.close()
   if hasattr(self,'browser'):self.browser.close()
   if hasattr(self,'pw'):self.pw.stop()
-def game(runner,folder):
+def game(runner,folder,model=''):
+ global MODEL
+ MODEL=model or 'gpt-6.1-terra'
  m=Chess(folder)
  raw=cg.ChatGPTProvider.stream
  async def choose(provider,messages,**kwargs):
   if m.final:
    yield 'done "Partida terminada '+m.final+'"\n'
    return
-  if provider.model!=MODEL:raise RuntimeError('Se requiere Terra')
+  if provider.model!=MODEL:raise RuntimeError('Modelo incorrecto')
   client=await provider._client()
   limits=(await client.request('account/rateLimits/read',{}))['rateLimits']
   if any((limits.get(k) or {}).get('usedPercent',100)>=95 for k in ['primary','secondary']):raise RuntimeError('Reserva de cuota Plus alcanzada')
@@ -124,9 +126,9 @@ def game(runner,folder):
   msgs=[Message('system','Choose White move from candidates. Output only a freefall_commands line: done "e2e4" with your chosen UCI move. Prefer forced mate, then the highest evaluation, then aggressive threats against the beginner AI.'),Message('user',f'FEN {m.b.fen()}. Ranked legal candidates (UCI,SAN,score for White): {options}')]
   reply=''.join([chunk async for chunk in raw(provider,msgs)])
   match=re.fullmatch(r'\s*done\s+"?([a-h][1-8][a-h][1-8]q?)"?\s*',reply)
-  if not match or match[1] not in [a[0] for a in options]:raise RuntimeError('Terra no devolvio una jugada validada')
+  if not match or match[1] not in [a[0] for a in options]:raise RuntimeError('El modelo no devolvio una jugada validada')
   move=chess.Move.from_uci(match[1])
-  print('Terra Plus',move,'|',options,flush=True)
+  print(MODEL,move,'|',options,flush=True)
   m.pending=(m.b.fen(),move)
   yield 'drag %d %d %d %d\n'%(*xy(move.from_square),*xy(move.to_square))
  with ThreadPoolExecutor(max_workers=1) as m.pool,ExitStack() as stack:

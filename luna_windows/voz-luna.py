@@ -1,6 +1,6 @@
 import os,sys,json,time,threading,queue,pathlib
 ROOT=pathlib.Path(__file__).resolve().parent
-COMMANDS={'abrir':'open','abre':'open','abrir luna':'open','iniciar':'start','empezar':'start','detener':'stop','pausa':'stop','parar':'stop','silencio':'mute','hablar':'speak','repetir':'repeat','pregunta':'ask','cerrar':'quit','apagar micrófono':'off','nuevo video':'reset'}
+COMMANDS={'orden':'order','buscar':'search','ajedrez':'chess','tres en raya':'tictactoe','video':'video','control':'desktop','abrir':'open','abre':'open','abrir luna':'open','iniciar':'start','empezar':'start','detener':'stop','pausa':'stop','parar':'stop','silencio':'mute','hablar':'speak','repetir':'repeat','pregunta':'ask','cerrar':'quit','apagar micrófono':'off','nuevo video':'reset'}
 def command(text):
  text=' '.join(text.lower().split())
  if not text.startswith('luna '):return ''
@@ -52,7 +52,7 @@ class Voice:
    import sounddevice as sd,vosk
    rec,m=make_rec()
    if stop.is_set():return
-   asking=None;deadline=0
+   asking=None;deadline=0;intent="ask"
    with sd.RawInputStream(samplerate=16000,channels=1,dtype='int16',blocksize=1600) as stream:
     self.events.put(('status','Micrófono local · Decí «Luna abrir»'))
     while not stop.is_set():
@@ -66,11 +66,12 @@ class Voice:
      if not current.AcceptWaveform(bytes(buf)):continue
      text=json.loads(current.Result()).get('text','')
      if asking:
-      if text:self.events.put(('question',text));asking=None;rec.Reset()
+      if text:self.events.put(({'ask':'question','order':'instruction','search':'query'}[intent],text));asking=None;rec.Reset()
       continue
      cmd=command(text)
      if not cmd:continue
-     if cmd=='ask':
+     if cmd in ('ask','order','search'):
+      intent=cmd
       asking=vosk.KaldiRecognizer(m,16000);deadline=time.monotonic()+12
      self.events.put((cmd,''))
   except Exception as e:self.events.put(('micerror',str(e)[:140]))

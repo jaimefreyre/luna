@@ -4,6 +4,22 @@ Luna es un **fork independiente de [Freefall](https://github.com/walidboulanouar
 
 Luna acompaña videos de Firefox con comentarios en español y responde preguntas sobre el diálogo. También incluye una consola de control del escritorio con sesión reutilizable de Codex, búsquedas y juegos contra la computadora.
 
+## Panel unificado
+
+Abrí **Luna.cmd** en la carpeta de instalación. Pulsá el nombre del modelo para elegir proveedor. Escribí en el campo inferior y pulsá Enter. El panel mantiene los controles de seguridad y abre cada tarea LIVE en un proceso separado.
+
+| Sección | Cómo usarla |
+| --- | --- |
+| Chat | Hacé una pregunta o activá Web para incluir fuentes. |
+| Buscar | Escribí el tema. Podés desmarcar la apertura de Google. Los comandos /buscar, /aprender y /fuentes abren el navegador. |
+| PC | Describí una acción como «Abrí el Bloc de notas». Ocultá información privada antes de autorizar la captura. |
+| Juegos | Elegí Ajedrez o Tres en raya para jugar contra la computadora. Tablero abre la página de tres en raya y Sugerir lee el tablero visible. |
+| Video | Abrí Imagen en imagen en Firefox, elegí el idioma y la frecuencia y pulsá Iniciar. Salir de esta sección detiene la captura. |
+
+Para controlar la PC y jugar elegí **Codex Plus** con un modelo visual. El panel conserva el modelo elegido para ambas tareas. La consola independiente sigue usando Terra para ajedrez por defecto. Escribí `live` en el diálogo de Freefall solo después de revisar la orden. Si no contestás se cancela. Atendé las confirmaciones adicionales y pulsá Esc dos veces en un segundo para interrumpir el control real.
+
+Para dictar, marcá **Micrófono**, decí «Luna orden», hacé una pausa y esperá el aviso antes de hablar. Revisá el texto y pulsá Ejecutar. «Luna buscar» y «Luna pregunta» esperan una segunda frase. También podés decir «Luna ajedrez», «Luna tres en raya», «Luna video», «Luna iniciar» o «Luna pausa». Las autorizaciones de escritorio siempre requieren intervención manual. El navegador, las aplicaciones controladas y el video conservan sus propias ventanas.
+
 ## Instalación en Windows x64
 
 Usá Python 3.13 con Tk, el iniciador py y Codex instalado desde Microsoft Store con sesión de ChatGPT Plus. Ejecutá este bloque en PowerShell desde la raíz del repositorio. Está pensado para una instalación nueva. Si ya usás FreefallCLI, conservá esa instalación.
@@ -51,7 +67,7 @@ El reconocimiento de audio es local. El audio de Firefox puede incluir otras pes
 
 En la carpeta de instalación abrí Freefall-Demo.cmd para una simulación o Freefall-Control-Real.cmd para operar el escritorio. LIVE puede compartir capturas y efectuar acciones reales. Revisá cada autorización. Usá `/buscar tema`, `/miscomandos` o `/luna`.
 
-Los juegos requieren Edge y dependen de la interfaz de los sitios. Usá `/autojugar` para tres en raya y `/ajedrez` solo contra la IA. Ajedrez requiere acceso al modelo Terra y Node.js en PATH. Instalá su motor local con este comando.
+Los juegos requieren Edge y dependen de la interfaz de los sitios. Usá `/autojugar` para tres en raya y `/ajedrez` solo contra la IA. Ajedrez requiere Node.js en PATH. La consola clásica usa Terra. Instalá su motor local con este comando.
 
 ~~~powershell
 npm.cmd install --prefix "$env:LOCALAPPDATA\FreefallCLI\chess-tools" stockfish@19.0.2 --ignore-scripts --no-audit --no-fund

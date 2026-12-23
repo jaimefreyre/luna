@@ -82,7 +82,7 @@ class Match:
  def close(self):
   if hasattr(self,'browser'):self.browser.close()
   if hasattr(self,'pw'):self.pw.stop()
-def game(runner,folder):
+def game(runner,folder,model=''):
  m=Match()
  raw=cg.ChatGPTProvider.stream
  async def choose(provider,messages,**kwargs):
@@ -108,7 +108,7 @@ def game(runner,folder):
   for key,fn in [('freefall.act.backend.make_input_backend',lambda live:m),('freefall.capture.backends.make_backend',lambda *a:m),('freefall.capture.displays.pick_display',lambda n:DisplayGeometry(1,0,0,450,450,1)),('freefall.capture.displays.cursor_position',lambda:None)]:
    stack.enter_context(patch(key,fn))
   stack.enter_context(patch.object(cg.ChatGPTProvider,'stream',choose))
-  args=build_parser().parse_args(['run','--provider','chatgpt:','--live','--decider','local','--max-turns','10','--text=Jugar una partida de tres en raya como X contra la computadora.'])
+  args=build_parser().parse_args(['run','--provider','chatgpt:'+model,'--live','--decider','local','--max-turns','10','--text=Jugar una partida de tres en raya como X contra la computadora.'])
   args.session_runner=runner
   rc=args.func(args)
   if m.final:
