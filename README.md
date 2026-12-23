@@ -75,3 +75,34 @@ Los scripts y notebooks personales de despliegue se conservan fuera del reposito
 ~~~powershell
 & "$env:LOCALAPPDATA\FreefallCLI\Scripts\python.exe" -I luna_windows/test_notebook.py
 ~~~
+
+## Cambiar de modelo desde el panel
+
+Pulsá el nombre del modelo debajo del título. Elegí proveedor y modelo y pulsá **Usar modelo**. Cambiar detiene la captura y reinicia el contexto. Para reanudar, pulsá Iniciar y elegí la frecuencia. También podés escribir sin video, salvo en Gradio.
+
+| Proveedor | Entrada | Requisito |
+| --- | --- | --- |
+| Codex Plus | Imágenes y texto | Sesión Plus. El catálogo muestra modelos con entrada visual |
+| OpenCode | Texto | opencode.exe en PATH. El selector filtra los identificadores gratuitos terminados en -free |
+| Claude | Texto | claude.exe en PATH y sesión Pro o Max. Usá claude auth login para renovar |
+| Gemini | Texto | Gemini CLI con inicio de sesión de Google |
+| Colab / Kaggle API | Texto | URL base HTTPS de tu servidor, nombre de modelo y clave temporal |
+| Gradio video | Video y texto | Servidor compatible con la ruta scene |
+
+Cada CLI usa su propia cuenta y puede conservar historial. Revisá las cuotas y los ajustes de facturación de cada servicio. No se cambia automáticamente de proveedor. Para instalar Gemini en el entorno privado de Luna y autorizarlo desde PowerShell, usá Node y npm.
+
+~~~powershell
+$d = "$env:LOCALAPPDATA\FreefallCLI"
+npm.cmd install --prefix "$d\gemini-cli" @google/gemini-cli@0.74.1 node@22 --no-audit --no-fund
+& "$d\Luna-Gemini.cmd"
+~~~
+
+### Consultas web
+
+Marcá **Web**, escribí una pregunta y pulsá Preguntar. El buscador recibe hasta 350 caracteres de esa pregunta. Luna busca fragmentos mediante DDGS y usa Wikipedia en español si faltan resultados. Los títulos y enlaces se muestran en el panel. Pulsá un enlace para comprobar la fuente. El modelo recibe los fragmentos y, si el seguimiento está activo, el contexto habitual del video. No se hacen búsquedas automáticas a partir del micrófono o de la transcripción.
+
+Para comprobar los adaptadores sin usar tus cuentas, ejecutá en la raíz del repositorio el siguiente comando.
+
+~~~powershell
+& "$env:LOCALAPPDATA\FreefallCLI\Scripts\python.exe" -I -m unittest discover -s luna_windows -p "test_*.py"
+~~~
