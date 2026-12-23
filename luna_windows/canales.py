@@ -53,6 +53,10 @@ def run(args, prompt="", timeout=90, visual=None):
            and k not in ("GOOGLE_APPLICATION_CREDENTIALS","ANTHROPIC_BASE_URL","CLAUDE_CODE_USE_BEDROCK",
                          "CLAUDE_CODE_USE_VERTEX","GOOGLE_GENAI_USE_VERTEXAI")}
     env.update(OPENCODE_CONFIG_CONTENT='{"permission":"deny"}', NO_COLOR="1")
+    if "--model" in args and local_gemma(args[args.index("--model")+1]):
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps({
+            "permission":"deny",
+            "providers":{"ollama":{"settings":{"baseURL":"http://127.0.0.1:11434/v1"}}}})
     with tempfile.TemporaryDirectory(prefix="luna-cli-", ignore_cleanup_errors=True) as tmp:
         if visual:
             args,prompt = attach(args,prompt,*visual,tmp)
@@ -65,9 +69,18 @@ def run(args, prompt="", timeout=90, visual=None):
     return result.stdout.decode("utf8", "replace").strip()
 
 
+def local_gemma(model):
+    return bool(re.fullmatch(r"ollama/gemma4:(?:e2b|e4b)", model))
+
+
+def opencode_visual(model):
+    return local_gemma(model) or model in (
+        "opencode/mimo-v2.6-flash-free", "opencode/nemotron-3.5-super-vl-free")
+
+
 def free_models():
     return [s for s in run([executable("opencode"), "models"], timeout=35).splitlines()
-            if re.fullmatch(r"opencode/[a-zA-Z0-9._-]+-free", s)]
+            if re.fullmatch(r"opencode/[a-zA-Z0-9._-]+-free", s) or local_gemma(s)]
 
 
 def respond(config, question, context, scene, images=()):
@@ -109,7 +122,7 @@ def respond(config, question, context, scene, images=()):
             results = [json.loads(line) for line in text.splitlines() if line.startswith("{")]
             text = next((e.get("result","") for e in results if e.get("type")=="result" and not e.get("is_error")), "")
     elif kind == "OpenCode":
-        if not re.fullmatch(r"opencode/[a-zA-Z0-9._-]+-free", model):
+        if not re.fullmatch(r"opencode/[a-zA-Z0-9._-]+-free", model) and not local_gemma(model):
             raise ValueError("Elegí un modelo gratuito de OpenCode.")
         raw = run([executable("opencode"), "run", "--model", model,
                    "--archived", "--format", "json"], prompt, visual=visual)

@@ -40,9 +40,9 @@ class DashboardTests(unittest.TestCase):
         panel.dispatch.assert_not_called()
 
     def test_wrong_provider(self):
-        panel=Mock(job=None,busy=False,closing=False,channel="Gemini")
+        panel=Mock(job=None,busy=False,closing=False,channel="Gemini",request_visual=Mock(return_value=True))
         self.assertFalse(desk["Dashboard"].launch(panel,"abrí un documento"))
-        panel.choose.assert_called_once()
+        panel.request_visual.assert_called_once_with("PC")
 
 
 if __name__=="__main__":

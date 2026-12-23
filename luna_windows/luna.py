@@ -197,7 +197,21 @@ class Panel(desktop["Dashboard"]):
   if self.mode=="Chat":return "Enter envía · /miscomandos muestra los atajos · Esc detiene"
   mode="video y texto" if not remote or remote["video"] or remote.get("vision") else "solo texto"
   return self.channel+" · "+mode+" · Esc detiene la captura.\nWeb busca solo la pregunta escrita y comparte los resultados."
- def choose(self):
+ def needs_visual(self, mode):
+  if mode in ("PC","Juegos"):
+   return self.channel!="Codex Plus" or "image" not in self.codex_info.get(self.model,{}).get("inputModalities",["image"])
+  if mode=="Video":
+   return not (remote.get("video") or remote.get("vision")) if remote else "image" not in self.codex_info.get(self.model,{}).get("inputModalities",["image"])
+  return False
+
+ def request_visual(self,mode):
+  if not self.needs_visual(mode):return False
+  detail="El control de PC y los juegos requieren Codex Plus visual." if mode!="Video" else "Para seguir el video, conectá un modelo visual."
+  if messagebox.askyesno("Luna · Se necesita visión",detail+" ¿Elegir un GPT visual ahora?",parent=self.root):
+   self.choose(visual_gpt=True)
+  return True
+
+ def choose(self,visual_gpt=False):
   if self.job:return
   global remote
   if self.busy:
@@ -206,25 +220,30 @@ class Panel(desktop["Dashboard"]):
   win=tk.Toplevel(self.root);win.title("Luna · Cambiar modelo");win.configure(bg=BG)
   win.transient(self.root);win.grab_set();win.attributes("-topmost",True)
   tk.Label(win,text="Proveedor y modelo",bg=BG,fg=INK,font=("Segoe UI",13,"bold")).pack(pady=12)
-  channel=ttk.Combobox(win,values=channels["CHANNELS"],state="readonly",width=40)
-  channel.set(self.channel);channel.pack(padx=18,pady=6)
+  channel=ttk.Combobox(win,values=("Codex Plus",) if visual_gpt else channels["CHANNELS"],state="readonly",width=40)
+  channel.set("Codex Plus" if visual_gpt else self.channel);channel.pack(padx=18,pady=6)
   model=ttk.Combobox(win,width=40);model.pack(pady=5)
   vision=tk.BooleanVar()
   visual=tk.Checkbutton(win,text="Enviar imágenes del video de Firefox",variable=vision,bg=BG,fg=INK,selectcolor=CARD,activebackground=BG)
   visual.pack(pady=4)
   hint=tk.StringVar()
   tk.Label(win,textvariable=hint,wraplength=310,justify="left",bg=BG,fg=DIM).pack(padx=16,pady=10)
+  def available(key):
+   options=self.catalog.get(key,[])
+   if visual_gpt:
+    return [name for name in options if "image" in self.codex_info.get(name,{}).get("inputModalities",["image"])]
+   return options
   def refresh(event=None):
-   key=channel.get(); options=self.catalog.get(key,[])
+   key=channel.get(); options=available(key)
    model.configure(values=options,state="disabled" if key not in self.catalog else "readonly" if key in ("OpenCode","Codex Plus") else "normal")
    preferred="opencode/mimo-v2.6-flash-free"
-   model.set(self.model if key==self.channel else preferred if key=="OpenCode" and preferred in options else options[0] if options else "")
+   model.set(self.model if key==self.channel and self.model in options else preferred if key=="OpenCode" and preferred in options else options[0] if options else "")
    visual.configure(state="normal" if key in ("OpenCode","Claude","Gemini") else "disabled")
-   vision.set(bool(remote.get("vision")) if key==self.channel and remote and remote.get("cli") else key in ("Claude","Gemini","Codex Plus","Gradio video") or model.get()==preferred)
+   vision.set(bool(remote.get("vision")) if key==self.channel and remote and remote.get("cli") else key in ("Claude","Gemini","Codex Plus","Gradio video") or channels["opencode_visual"](model.get()))
 
    hint.set("Se pedirá URL y clave temporal." if key not in self.catalog else "Imágenes y diálogo por ChatGPT Plus." if key=="Codex Plus" else "Activá imágenes solo con modelos visuales. Se comparten fotogramas y texto con la CLI seleccionada, que puede guardar historial y consumir cuota." if options else "Cargando modelos gratuitos. Volvé a abrir el selector en unos segundos.")
   def update_hint(event=None):
-   if channel.get()=="OpenCode":vision.set(model.get() in ("opencode/mimo-v2.6-flash-free","opencode/nemotron-3.5-super-vl-free"))
+   if channel.get()=="OpenCode":vision.set(channels["opencode_visual"](model.get()))
    if channel.get()=="Codex Plus":
     info=self.codex_info.get(model.get(),{})
     hint.set(("Modelo oculto en Codex. Puede tener uso restringido. " if info.get("hidden") else "")+("Imágenes y diálogo" if "image" in info.get("inputModalities",["image"]) else "Solo texto"))
@@ -232,8 +251,8 @@ class Panel(desktop["Dashboard"]):
   def watch():
    if not win.winfo_exists():return
    key=channel.get()
-   if key in self.catalog and tuple(model.cget("values"))!=tuple(self.catalog[key]):
-    model.configure(values=self.catalog[key])
+   if key in self.catalog and tuple(model.cget("values"))!=tuple(available(key)):
+    model.configure(values=available(key))
     if not model.get():refresh()
    win.after(600,watch)
   win.after(600,watch)
@@ -241,6 +260,7 @@ class Panel(desktop["Dashboard"]):
    global remote
    key=channel.get();name=model.get().strip()
    if key in self.catalog and not name:return
+   if visual_gpt and name not in available(key):return
    win.destroy()
    cfg=None
    if key not in self.catalog:
@@ -254,6 +274,8 @@ class Panel(desktop["Dashboard"]):
    self.notice.set(self.disclosure());self.freq.current(5);self.web.set(False)
    self.status.set("Preparando proveedor…")
    asyncio.run_coroutine_threadsafe(self.connect(),self.loop)
+   if self.mode in ("PC","Juegos","Video") and self.needs_visual(self.mode):
+    self.root.after_idle(lambda:self.request_visual(self.mode))
   channel.bind("<<ComboboxSelected>>",refresh);refresh()
   button(win,"Usar modelo",apply,True).pack(pady=12)
   win.protocol("WM_DELETE_WINDOW",win.destroy)
@@ -333,6 +355,7 @@ class Panel(desktop["Dashboard"]):
  def switch(self):
   if self.job:return
   if self.flow:self.pause();return
+  if self.request_visual("Video"):return
   if self.busy:return
   if not self.ready:self.status.set('Esperá a que el proveedor esté listo.');return
   try:self.flow=Flow(self.lang.get())

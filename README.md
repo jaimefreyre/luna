@@ -138,3 +138,13 @@ Abrí Luna con los argumentos `--mimo --comentar` para seleccionar el modelo gra
 La frecuencia de cinco segundos es el intervalo mínimo entre solicitudes. Luna espera diálogo nuevo y no superpone consultas. Si el comentario automático de la CLI tarda más de 16 segundos, lo descarta. Tras 30 análisis automáticos se detiene. Las preguntas explícitas pueden tardar más. La transcripción automática reutiliza el idioma detectado y lo revisa periódicamente. El argumento `--base` de whisper-get.py instala Whisper Base de manera local para mejorar el reconocimiento. Si está instalado se usa en lugar de Tiny.
 
 En el selector Codex Plus se recorren todas las páginas del catálogo de la cuenta. Los modelos de texto reciben únicamente el contexto textual. Los ocultos pueden tener fines específicos o rechazar una consulta normal. La aparición en la lista no concede permisos.
+
+## Modelos visuales y Gemma 4
+
+En Video, PC y Juegos, Luna abre un aviso si el modelo que intentás usar carece de la capacidad requerida. Desde el aviso podés abrir el selector de GPT visual de Codex Plus. Video también admite modelos multimodales en otros proveedores. Para PC y Juegos se requiere Codex Plus visual.
+
+OpenCode admite MiMo Flash Free y Nemotron Super VL Free para video cuando están disponibles en su catálogo. Para Gemma 4, usá Ollama en la misma PC y descargá `ollama pull gemma4:e2b` o `ollama pull gemma4:e4b`. Con Ollama escuchando en localhost, comprobá que `opencode models` liste el identificador ollama/gemma4:e2b o ollama/gemma4:e4b. Volvé a abrir Luna y seleccioná ese modelo en OpenCode con el envío de imágenes activado. La integración apunta a 127.0.0.1:11434. No incluye los pesos.
+
+Para Colab con una T4, empezá por Gemma 4 E2B cuantizado a 4 bits. Para Kaggle con una GPU de 16 GB, probá Gemma 4 E4B cuantizado a 4 bits si querés priorizar calidad y volvés a E2B si falta memoria o sobra demora. Empezá con 4096 tokens de contexto, un fotograma por consulta y concurrencia de uno. Evitá 26B y 31B para una sola GPU de ese tamaño. Los pesos de Ollama y la memoria efectiva son distintos porque el contexto y la visión también consumen memoria.
+
+La opción Colab / Kaggle API de Luna envía texto. Para video usá Gradio y adaptá scene a Gemma 4 para extraer imágenes del clip y pasarlas al modelo junto al diálogo. El notebook de ejemplo conserva su modelo original. Protegé el enlace temporal con la clave del servidor. Consultá [las variantes de Gemma](https://gemma.ai/get-started/) y [los tamaños en Ollama](https://ollama.com/library/gemma4).

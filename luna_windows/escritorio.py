@@ -170,9 +170,7 @@ class Dashboard:
 
     def launch(self,task):
         if self.job or self.busy or self.closing:return False
-        if self.channel!="Codex Plus" or "image" not in self.codex_info.get(self.model,{}).get("inputModalities",["image"]):
-            self.note("MODELO","Elegí Codex Plus con imágenes para PC y juegos. Después volvé a enviar la orden.")
-            self.choose();return False
+        if self.request_visual("Juegos" if task.startswith("/") else "PC"):return False
         if self.flow:self.pause()
         if not self.ready:
             self.status.set("Esperá a que Codex esté listo.")
