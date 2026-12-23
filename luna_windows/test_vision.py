@@ -23,11 +23,15 @@ class Vision(unittest.TestCase):
         self.assertIn("--input-format",args)
 
     def test_gemini(self):
-        with TemporaryDirectory() as folder:
-            args, text = attach(["node","-p","texto"],"@private","Gemini",self.frames,folder)
-            self.assertTrue(args[-1].startswith("@luna-0.jpg @luna-1.jpg "))
-            self.assertNotIn("@private",text)
-            self.assertEqual(len(list(Path(folder).glob("*.jpg"))),2)
+        respond = api["respond"]
+        runner = Mock(return_value="hola")
+        with patch.dict(respond.__globals__,antigravity=runner):
+            config=dict(cli="Gemini",model="gemini-helium-low",vision=True)
+            respond(config,"hola",{},"",self.frames)
+            self.assertEqual(runner.call_args.args[2],self.frames)
+            config["vision"]=False
+            respond(config,"hola",{},"",self.frames)
+            self.assertEqual(runner.call_args.args[2],[])
 
     def test_opencode(self):
         with TemporaryDirectory() as folder:

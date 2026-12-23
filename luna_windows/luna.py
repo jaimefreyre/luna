@@ -76,7 +76,7 @@ class Panel:
   self.queued="";self.last=0;self.closing=False;self.flow=None;self.busy=False;self.ready=False;self.epoch=0;self.hilo=sentido['Thread']();self.memory=[];self.n=0
   self.events=queue.Queue();self.loop=asyncio.new_event_loop()
   self.codex_info={}
-  self.catalog={'Codex Plus':[MODEL],'OpenCode':[],'Claude':['sonnet','haiku','opus'],'Gemini':['auto','gemini-3.5-flash','gemini-2.5-pro']}
+  self.catalog={'Codex Plus':[MODEL],'OpenCode':[],'Claude':['sonnet','haiku','opus'],'Gemini':['gemini-helium-low','gemini-4-hydrogen-low']}
   self.channel=(remote.get('cli') or ('Gradio video' if remote['video'] else 'Colab / Kaggle API')) if remote else 'Codex Plus'
   self.model=(remote.get('model') or 'scene') if remote else MODEL
   self.provider=None;self.connection=0
@@ -227,7 +227,13 @@ class Panel:
   channel.bind("<<ComboboxSelected>>",refresh);refresh()
   button(win,"Usar modelo",apply,True).pack(pady=12)
   win.protocol("WM_DELETE_WINDOW",win.destroy)
+ async def discover_gemini(self):
+  try:
+   names=await asyncio.to_thread(channels["gemini_models"])
+   if names:self.events.put(("catalog","Gemini",sorted(names,key=lambda k:k!="gemini-helium-low")))
+  except Exception:pass
  async def discover(self):
+  self.loop.create_task(self.discover_gemini())
   if remote:
    self.loop.create_task(self.discover_codex())
   try:self.events.put(("catalog","OpenCode",await asyncio.to_thread(channels["free_models"])))
@@ -410,6 +416,8 @@ class Panel:
 def main():
  global remote
  root=tk.Tk()
+ if "--gemini" in sys.argv:
+  remote=dict(cli="Gemini",model="gemini-helium-low",video=False,vision=True)
  if "--mimo" in sys.argv:
   remote=dict(cli="OpenCode",model="opencode/mimo-v2.6-flash-free",video=False,vision=True)
  if "--texto" in sys.argv or "--gradio" in sys.argv:

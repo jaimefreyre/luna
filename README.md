@@ -85,17 +85,17 @@ Pulsá el nombre del modelo debajo del título. Elegí proveedor y modelo y puls
 | Codex Plus | Imágenes y texto | Sesión Plus. El catálogo incluye modelos ocultos y de texto. Algunos requieren permisos adicionales |
 | OpenCode | Imágenes opcionales y texto | opencode.exe en PATH. El selector filtra los identificadores gratuitos terminados en -free |
 | Claude | Imágenes opcionales y texto | claude.exe en PATH y sesión Pro o Max. Usá claude auth login para renovar |
-| Gemini | Imágenes opcionales y texto | Gemini CLI con inicio de sesión de Google |
+| Gemini | Imágenes opcionales y texto | Antigravity CLI con inicio de sesión de Google |
 | Colab / Kaggle API | Texto | URL base HTTPS de tu servidor, nombre de modelo y clave temporal |
 | Gradio video | Video y texto | Servidor compatible con la ruta scene |
 
-Cada CLI usa su propia cuenta y puede conservar historial. Revisá las cuotas y los ajustes de facturación de cada servicio. No se cambia automáticamente de proveedor. Para instalar Gemini en el entorno privado de Luna y autorizarlo desde PowerShell, usá Node y npm.
+Cada CLI usa su propia cuenta y puede conservar historial. Revisá las cuotas y los ajustes de facturación de cada servicio. No se cambia automáticamente de proveedor. Para Gemini instalá [Antigravity CLI](https://antigravity.google/docs/getting-started/?app=antigravity&tab=cli), colocá agy.exe en FreefallCLI y ejecutá Luna-Gemini.cmd para iniciar sesión. El argumento --gemini de luna.py abre el panel con Gemini Helium Low en pausa.
 
-~~~powershell
-$d = "$env:LOCALAPPDATA\FreefallCLI"
-npm.cmd install --prefix "$d\gemini-cli" @google/gemini-cli@0.74.1 node@22 --no-audit --no-fund
-& "$d\Luna-Gemini.cmd"
-~~~
+### Órdenes de Freefall
+
+Abrí Freefall-Control-Real.cmd y escribí una tarea por línea. Por ejemplo, `/buscar historia del ajedrez` abre Google y resume los resultados visibles. Para acciones de escritorio escribí sin barra, por ejemplo `Abrí el Bloc de notas y escribí Hola sin guardar`. Pulsá Esc dos veces en un segundo para detener el control. Enter en blanco cierra la sesión.
+
+Con `/miscomandos` ves los atajos de búsqueda de mis-comandos.json. Para crear otro, agregá una entrada como `"/recetas": "recetas fáciles con {tema}"` separada de la anterior por una coma. Usá una sola aparición de {tema}. Guardá y probá `/recetas lentejas`. Los atajos son plantillas de búsqueda. Las acciones de escritorio se indican en texto libre.
 
 ### Consultas web
 
@@ -112,7 +112,7 @@ Para comprobar los adaptadores sin usar tus cuentas, ejecutá en la raíz del re
 
 Elegí un modelo multimodal y marcá **Enviar imágenes del video de Firefox**. En OpenCode probá opencode/mimo-v2.6-flash-free si está disponible. El argumento --mimo abre Luna con ese modelo y la captura en pausa. Abrí una sola ventana Imagen en imagen en Firefox y pulsá Iniciar. Elegí No en audio si querés enviar solo imágenes y preguntas. Para comentar automáticamente elegí una frecuencia, por ejemplo 20 s.
 
-Las preguntas visuales adjuntan una cuadrícula de fotogramas y el último cuadro. Las reacciones automáticas de las CLI usan una sola imagen con dos momentos para reducir la transferencia. Las CLI reciben imágenes JPEG, sin transmitir un flujo de video continuo. OpenCode usa adjuntos, Claude usa bloques de imagen en la entrada JSON y Gemini usa referencias a archivos temporales. La CLI o el proveedor pueden conservar historial. El modelo puede confundir letras pequeñas y los tiempos de respuesta dependen del servicio. La selección de un modelo no garantiza que admita imágenes.
+Las preguntas visuales adjuntan una cuadrícula de fotogramas y el último cuadro. Las reacciones automáticas de las CLI usan una sola imagen con dos momentos para reducir la transferencia. Las CLI reciben imágenes JPEG, sin transmitir un flujo de video continuo. OpenCode usa adjuntos, Claude usa bloques de imagen en la entrada JSON y Gemini recibe imágenes por ACP. La CLI o el proveedor pueden conservar historial. El modelo puede confundir letras pequeñas y los tiempos de respuesta dependen del servicio. La selección de un modelo no garantiza que admita imágenes.
 
 
 ### MiMo con comentarios por voz

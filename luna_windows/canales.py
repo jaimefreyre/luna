@@ -8,17 +8,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 
 ROOT = Path(__file__).resolve().parent
 CHANNELS = ("Codex Plus", "OpenCode", "Claude", "Gemini", "Colab / Kaggle API", "Gradio video")
-
-
-def gemini():
-    modules = ROOT / "gemini-cli/node_modules"
-    node = modules / "node/bin/node.exe"
-    if node.exists():
-        return [str(node), str(modules / "@google/gemini-cli/bundle/gemini.js")]
-    return [executable("gemini")]
 
 
 def executable(name):
@@ -48,17 +41,10 @@ def attach(args, prompt, kind, images, folder):
         args.extend(["--input-format","stream-json","--verbose"])
         args[args.index("--output-format")+1]="stream-json"
         return args, json.dumps({"type":"user","message":{"role":"user","content":blocks}})+"\n"
-    refs = []
     for i, im in enumerate(images):
         path = Path(folder)/f"luna-{i}.jpg"
         path.write_bytes(jpeg(im))
-        if kind == "OpenCode":
-            args.extend(["--file",str(path)])
-        else:
-            refs.append("@"+path.name)
-    if kind == "Gemini":
-        args[-1] = " ".join(refs)+" Analizá las imágenes con la consulta recibida."
-        prompt = prompt.replace("@","＠")
+        args.extend(["--file",str(path)])
     return args,prompt
 
 
@@ -130,10 +116,9 @@ def respond(config, question, context, scene, images=()):
         events = [json.loads(line) for line in raw.splitlines() if line.startswith("{")]
         text = " ".join(e["part"]["text"] for e in events if e.get("type") == "text")
     elif kind == "Gemini":
-        if not (Path.home()/".gemini/oauth_creds.json").is_file():
-            raise ValueError("Abrí Luna - Acceso Gemini e iniciá sesión con Google.")
-        text = run(gemini()+["--model",model,"--admin-policy",str(ROOT/"solo-texto.toml"),
-                             "--approval-mode","plan","-p","Respondé al texto recibido."],prompt.replace("@","＠"),visual=visual)
+        if not model.startswith("gemini-"):
+            raise ValueError("Elegí un modelo Gemini disponible.")
+        text = antigravity(model, prompt, images[:2] if visual else [])
     else:
         raise ValueError("Proveedor desconocido.")
     if not text.strip():
@@ -174,3 +159,61 @@ def search(query):
     if not rows:
         raise ValueError("No se encontraron fuentes. Probá otra búsqueda.")
     return rows
+
+
+
+
+def antigravity(model, prompt, images):
+    exe = ROOT/"agy.exe"
+    if not exe.is_file():
+        raise ValueError("Instalá Antigravity CLI en FreefallCLI y ejecutá agy login.")
+    chunks=[]
+    with tempfile.TemporaryDirectory(prefix="luna-gemini-",ignore_cleanup_errors=True) as tmp:
+        proc=subprocess.Popen([str(exe),"acp","--sandbox","--disable-telemetry","--include-default-customizations=false"],
+            cwd=tmp,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW)
+        timer=threading.Timer(80,proc.kill)
+        timer.start()
+        def send(**payload):
+            proc.stdin.write((json.dumps(dict(jsonrpc="2.0",**payload))+"\n").encode())
+            proc.stdin.flush()
+        def call(seq,method,**params):
+            send(id=seq,method=method,params=params)
+            for line in proc.stdout:
+                msg=json.loads(line)
+                if "method" in msg:
+                    if "id" in msg:
+                        if msg["method"]=="session/request_permission":
+                            send(id=msg["id"],result={"outcome":{"outcome":"cancelled"}})
+                        else:
+                            send(id=msg["id"],error={"code":-32601,"message":"Unsupported"})
+                    update=msg.get("params",{}).get("update",{})
+                    if update.get("sessionUpdate")=="agent_message_chunk":
+                        chunks.append(update.get("content",{}).get("text",""))
+                elif msg.get("id")==seq:
+                    if "error" in msg:raise ValueError(str(msg["error"].get("message"))[:130])
+                    return msg["result"]
+            raise ValueError("Gemini no respondió. Revisá la sesión y la cuota.")
+        try:
+            init=call(1,"initialize",protocolVersion=1,clientCapabilities={})
+            if images and not init.get("agentCapabilities",{}).get("promptCapabilities",{}).get("image"):raise ValueError("El proveedor no admite imágenes.")
+            session=call(2,"session/new",cwd=tmp,mcpServers=[])
+            sid=session["sessionId"]
+            if model not in [item["modelId"] for item in session.get("models",{}).get("availableModels",[])]:raise ValueError("Modelo no disponible en esta cuenta.")
+            call(3,"session/set_model",sessionId=sid,modelId=model)
+            blocks=[dict(type="image",mimeType="image/jpeg",data=base64.b64encode(jpeg(i)).decode()) for i in images]
+            blocks.append(dict(type="text",text=prompt.replace("@","＠")))
+            call(4,"session/prompt",sessionId=sid,prompt=blocks)
+            return "".join(chunks).strip()
+        finally:
+            timer.cancel()
+            proc.stdin.close()
+            try:proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+            proc.stdout.close()
+
+def gemini_models():
+    result=run([str(ROOT/"agy.exe"),"models"],timeout=25)
+    return [line.split()[0] for line in result.splitlines() if line.startswith("gemini-")]

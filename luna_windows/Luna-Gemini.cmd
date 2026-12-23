@@ -1,4 +1,4 @@
 @echo off
-cd /d "%LOCALAPPDATA%\FreefallCLI\gemini-cli" || exit /b 1
-"node_modules\node\bin\node.exe" "node_modules\@google\gemini-cli\bundle\gemini.js"
+cd /d "%LOCALAPPDATA%\FreefallCLI" || exit /b 1
+"agy.exe" login
 if errorlevel 1 pause
