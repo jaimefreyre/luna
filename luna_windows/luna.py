@@ -138,6 +138,13 @@ class Panel(desktop["Dashboard"]):
    self.listen();self.root.after(150,self.root.iconify)
   self.preview=tk.Label(video,bg=CARD,fg=INK,font=('Segoe UI',10),text='Firefox   /   Imagen en imagen',height=3);self.preview.pack(fill='x',padx=14)
   def video_line(var,color):tk.Label(video,textvariable=var,fg=color,bg=BG,anchor="w",wraplength=465).pack(fill="x",padx=14)
+  self.gestures=None
+  self.gesture_time=0
+  self.gesture_on=tk.BooleanVar(value=False)
+  self.gesture_text=tk.StringVar(value="")
+  tk.Checkbutton(video,text="Gestos faciales · análisis local",variable=self.gesture_on,
+                 command=self.toggle_gestures,bg=BG,fg=INK,selectcolor=CARD,activebackground=BG).pack(anchor="w",padx=14)
+  video_line(self.gesture_text,DIM)
   self.audio=tk.StringVar(value='Audio de Firefox · Detección automática');video_line(self.audio,ACC)
   self.original=tk.BooleanVar(value=False)
   tk.Checkbutton(video,text='Mostrar transcripción original',variable=self.original,bg=BG,fg=DIM,activebackground=BG,activeforeground=INK,selectcolor=CARD,anchor='w').pack(fill='x',padx=14)
@@ -342,7 +349,24 @@ class Panel(desktop["Dashboard"]):
   self.log.configure(state="disabled");self.log.see("end")
  def note(self,who,text):
   self.log.configure(state='normal');self.log.insert('end',who+'\n','head');self.log.insert('end',text+'\n\n');self.log.see('end');self.log.configure(state='disabled')
+ def toggle_gestures(self):
+  self.gestures=None
+  self.gesture_time=0
+  self.gesture_text.set("Esperando imagen de Firefox" if self.gesture_on.get() else "")
+
+ def show_gestures(self,frame,now):
+  if not self.gesture_on.get() or now-self.gesture_time<0.8:return
+  self.gesture_time=now
+  try:
+   if self.gestures is None:
+    self.gestures=runpy.run_path(str(ROOT/"gestos.py"))["Gestures"]()
+   self.gesture_text.set(self.gestures.observe(frame))
+  except Exception as error:
+   self.gesture_on.set(False)
+   self.gesture_text.set("Detector no disponible: "+str(error)[:100])
+
  def pause(self):
+  self.toggle_gestures()
   self.voice.output.put('')
   self.epoch+=1
   if self.flow:self.flow.stop.set()
@@ -446,6 +470,11 @@ class Panel(desktop["Dashboard"]):
    self.recent=f.count
    im=f.preview.copy();im.thumbnail((340,142));self.photo=ImageTk.PhotoImage(im)
    self.preview.configure(image=self.photo,height=142,text='')
+  if f.preview is not None and now-f.updated<2 and not f.black:
+   self.show_gestures(f.preview,now)
+  elif self.gesture_on.get():
+   self.gestures=None
+   self.gesture_text.set("Esperando una imagen reciente")
   self.badge.set('%s  ·  %.1f fps'%(f.health(),f.rate()))
   self.audio.set(f.audio+'   '+('▰'*min(10,int(f.level/160))) if f.lang!='No' else f.audio)
   self.speech.set(('Voz reconocida · Respuestas en español' if f.last_voice>now-7 else 'Esperando diálogo…') if f.lang!='No' else 'Solo seguimiento visual')

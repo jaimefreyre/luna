@@ -148,3 +148,7 @@ OpenCode admite MiMo Flash Free y Nemotron Super VL Free para video cuando está
 Para Colab con una T4, empezá por Gemma 4 E2B cuantizado a 4 bits. Para Kaggle con una GPU de 16 GB, probá Gemma 4 E4B cuantizado a 4 bits si querés priorizar calidad y volvés a E2B si falta memoria o sobra demora. Empezá con 4096 tokens de contexto, un fotograma por consulta y concurrencia de uno. Evitá 26B y 31B para una sola GPU de ese tamaño. Los pesos de Ollama y la memoria efectiva son distintos porque el contexto y la visión también consumen memoria.
 
 La opción Colab / Kaggle API de Luna envía texto. Para video usá Gradio y adaptá scene a Gemma 4 para extraer imágenes del clip y pasarlas al modelo junto al diálogo. El notebook de ejemplo conserva su modelo original. Protegé el enlace temporal con la clave del servidor. Consultá [las variantes de Gemma](https://gemma.ai/get-started/) y [los tamaños en Ollama](https://ollama.com/library/gemma4).
+
+### Gestos faciales
+
+En **Video**, activá **Gestos faciales · análisis local**. El detector muestra si hay un rostro frontal aislado o una posible sonrisa. Las imágenes se procesan con OpenCV en la PC y el detector no envía sus resultados al proveedor. Con varios rostros, poca luz o caras de perfil, la señal puede faltar. Una expresión facial no determina felicidad, comodidad ni veracidad.

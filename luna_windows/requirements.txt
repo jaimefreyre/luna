@@ -1,6 +1,6 @@
 windows-capture==2.0.1
 sinary-winaudio==0.1.0
-opencv-python==5.1.0.95
+opencv-python==4.13.0.92
 numpy==2.5.5
 faster-whisper==1.2.1
 playwright==1.66.1
