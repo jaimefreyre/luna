@@ -1,12 +1,13 @@
 """Shared desktop command routing and isolated Freefall job control."""
 import json
+import os
 from pathlib import Path
 import queue
 import re
 import subprocess
 import threading
 import tkinter as tk
-from tkinter import simpledialog
+from tkinter import messagebox, simpledialog
 import urllib.parse
 import webbrowser
 
@@ -170,6 +171,10 @@ class Dashboard:
 
     def launch(self,task):
         if self.job or self.busy or self.closing:return False
+        if self.channel=="OpenCode" and self.model=="opencode/deepseek-v4.1-flash-free" and not task.startswith("/"):
+            if self.flow:self.pause()
+            self.plan_desktop(task)
+            return True
         if self.request_visual("Juegos" if task.startswith("/") else "PC"):return False
         if self.flow:self.pause()
         if not self.ready:

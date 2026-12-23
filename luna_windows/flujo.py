@@ -33,11 +33,11 @@ def boost(data):
  rms=float(np.sqrt(np.mean(samples**2)))
  if rms<30:return data
  return np.clip(samples*min(12,max(1,2500/rms)),-32000,32000).astype('<i2').tobytes()
-def detect_audio(data,language=None):
+def detect_audio(data,language=None,*,microphone=False):
  import numpy as np
  model=load_auto()
  a=np.frombuffer(boost(data),dtype='<i2').astype('float32')/32768.
- segments,info=model.transcribe(a,language=language,no_repeat_ngram_size=3,beam_size=1,best_of=1,temperature=0,condition_on_previous_text=False,without_timestamps=True,vad_filter=True,vad_parameters=dict(min_silence_duration_ms=300),max_new_tokens=52)
+ segments,info=model.transcribe(a,language=language,no_repeat_ngram_size=3,beam_size=5 if microphone else 1,best_of=1,temperature=0,condition_on_previous_text=False,without_timestamps=True,vad_filter=not microphone,vad_parameters=dict(min_silence_duration_ms=300),initial_prompt="Conversación en español rioplatense, con preguntas y respuestas breves." if microphone else None,max_new_tokens=52)
  text=' '.join(s.text.strip() for s in segments if s.avg_logprob> -1.05 and s.no_speech_prob<.73).strip()
  return info.language.upper(),info.language_probability,text
 def monitor_audio(flow):

@@ -81,6 +81,9 @@ class Panel(desktop["Dashboard"]):
  def __init__(self,root):
   self.root=root;root.title('Luna · Freefall');root.configure(bg=BG)
   root.geometry(f'540x{min(865,root.winfo_screenheight()-95)}+24+22');root.minsize(480,585);root.attributes('-topmost',True)
+  self.conversation=collections.deque(maxlen=8)
+  self.video_seconds=0.0
+  self.video_context={}
   self.job=None;self.mode="Chat";self.queued="";self.last=0;self.closing=False;self.flow=None;self.busy=False;self.ready=False;self.epoch=0;self.hilo=sentido['Thread']();self.memory=[];self.n=0
   self.events=queue.Queue();self.loop=asyncio.new_event_loop()
   self.codex_info={}
@@ -131,7 +134,17 @@ class Panel(desktop["Dashboard"]):
   self.spoken=tk.BooleanVar(value=self.mic.get() or "--comentar" in sys.argv)
   for text,var,fn in [('Micrófono',self.mic,self.listen),('Leer en voz alta',self.spoken,lambda:None)]:
    tk.Checkbutton(vbar,text=text,variable=var,command=fn,bg=BG,fg=INK,selectcolor=CARD,activeforeground=INK,activebackground=BG).pack(side='left')
-  button(vbar,'Ayuda',self.help_voice).pack(side='right')
+  button(vbar,'Dictar',self.dictate_button).pack(side='left')
+  button(vbar,'Borrar contexto',self.clear_context).pack(side='right')
+  button(vbar,'Ayuda'  ,self.help_voice).pack(side='right')
+  self.mic_meter=tk.StringVar(value='')
+  tk.Label(vbar,textvariable=self.mic_meter,bg=BG,fg=ACC).pack(side='right')
+  self.keep_listening=tk.BooleanVar(value=False)
+  self.followup_pending=False
+  self.speech_state=tk.StringVar(value="Micrófono apagado")
+  tk.Checkbutton(root,text="Conversación por voz continua",variable=self.keep_listening,
+                 bg=BG,fg=INK,selectcolor=CARD,activebackground=BG).pack(anchor="w",padx=14)
+  line(self.speech_state,ACC)
   self.voice_label=tk.StringVar(value='Micrófono apagado · Ayuda para ver comandos')
   line(self.voice_label,DIM)
   if self.mic.get():
@@ -168,8 +181,16 @@ class Panel(desktop["Dashboard"]):
   if "--iniciar" in sys.argv and "--mimo" in sys.argv:root.after(1200,self.switch)
  def say(self,text):
   if self.spoken.get():self.voice.output.put(text)
+ def dictate_button(self):
+  if not self.mic.get():
+   self.mic.set(True)
+   self.listen()
+  self.voice.force_question.set()
+
  def listen(self):
+  self.mic_meter.set("")
   self.voice.enable(self.mic.get())
+  self.speech_state.set("Abriendo micrófono…" if self.mic.get() else "Micrófono apagado")
   self.voice_label.set('Iniciando micrófono…' if self.mic.get() else 'Micrófono apagado · Ayuda para ver comandos')
  def help_voice(self):
   messagebox.showinfo('Luna · Voz','Activá Micrófono para comandos locales. Decí Luna y la orden en una misma frase.\n\nLuna orden · dictá una tarea de PC y revisala antes de ejecutar\nLuna buscar · dictá la búsqueda\nLuna ajedrez / Luna tres en raya · iniciar juego\nLuna video · mostrar controles de Firefox\nLuna abrir · muestra el panel\nLuna iniciar · comparte el video y la transcripción con el proveedor elegido\nLuna pausa · detiene el seguimiento\nLuna hablar / Luna silencio · activa o silencia los comentarios\nLuna repetir · lee la última reacción\nLuna pregunta · esperá el aviso y decí la pregunta en español. Se envía como texto al proveedor elegido.\nLuna nuevo video · borra el hilo y reinicia el seguimiento activo\nLuna cerrar · cierra el panel y el micrófono\n\nEl acceso Luna - Voz inicia el oyente minimizado. Usá auriculares para evitar que los parlantes activen órdenes.',parent=self.root)
@@ -181,10 +202,21 @@ class Panel(desktop["Dashboard"]):
    if k=='error':self.voice_label.set(text);continue
    if not self.mic.get():continue
    if k=='micerror':
-    self.mic.set(False);self.show_panel();self.voice_label.set('No se pudo abrir el micrófono: '+text);continue
-   if k=='status':self.voice_label.set(text);continue
+    self.mic.set(False);self.speech_state.set('Micrófono no disponible');self.show_panel();self.voice_label.set('No se pudo abrir el micrófono: '+text);continue
+   if k=='transcribing':self.speech_state.set('Transcribiendo en la PC…');continue
+   if k=='meter':
+    self.mic_meter.set('Entrada '+str(text)+' / 32768');continue
+   if k=='status':self.speech_state.set('Micrófono listo · Decí «Luna pregunta»');self.voice_label.set(text);continue
    self.voice_label.set('Micrófono activo · Esperando «Luna…»')
    if self.job and k not in ('stop','open','quit','off'):continue
+   if k in ('ask','order','search'):self.speech_state.set('Escuchando · Hablá ahora')
+   if k=='question':self.followup_pending=self.keep_listening.get()
+   if k=='draft':
+    self.speech_state.set('Dictado listo · Revisá el texto y pulsá Enter')
+    self.entry.insert(tk.INSERT,text)
+    self.entry.focus_set()
+    self.status.set("Dictado listo · Enter para enviar")
+    continue
    if k in ('order','search','ask','instruction','query','question','chess','tictactoe','video','desktop'):
     self.dictated(k,text);continue
    if k=='open':self.show_panel()
@@ -196,15 +228,18 @@ class Panel(desktop["Dashboard"]):
    elif k=='speak':self.spoken.set(True)
    elif k=='repeat' and self.memory:self.voice.output.put(self.memory[-1][1])
    elif k=='off':self.mic.set(False);self.listen()
-   elif k=='reset' and self.flow:self.pause();self.switch()
+   elif k=='reset' and self.flow:self.clear_context();self.switch()
    elif k=='quit':self.close();return
  def disclosure(self):
+  if self.mode=="PC" and self.channel=="OpenCode" and self.model=="opencode/deepseek-v4.1-flash-free":
+   return "DeepSeek · Puede abrir Bloc de notas, Calculadora o Explorador."
   if self.mode in ("PC","Juegos"):return "Freefall · Requiere Codex Plus con imágenes. Confirmá en pantalla."
   if self.mode=="Buscar":return "Se comparte la consulta con buscadores y el modelo elegido."
   if self.mode=="Chat":return "Enter envía · /miscomandos muestra los atajos · Esc detiene"
   mode="video y texto" if not remote or remote["video"] or remote.get("vision") else "solo texto"
   return self.channel+" · "+mode+" · Esc detiene la captura.\nWeb busca solo la pregunta escrita y comparte los resultados."
  def needs_visual(self, mode):
+  if mode=="PC" and self.channel=="OpenCode" and self.model=="opencode/deepseek-v4.1-flash-free":return False
   if mode in ("PC","Juegos"):
    return self.channel!="Codex Plus" or "image" not in self.codex_info.get(self.model,{}).get("inputModalities",["image"])
   if mode=="Video":
@@ -276,6 +311,10 @@ class Panel(desktop["Dashboard"]):
     name=cfg.get("model") or "scene"
    elif key!="Codex Plus":
     cfg=dict(cli=key,model=name,video=False,vision=vision.get())
+   if key!=self.channel and (self.conversation or self.video_context or self.flow):
+    if not messagebox.askyesno("Luna · Contexto de sesión",
+        "El proveedor elegido recibirá el contexto reciente cuando le envíes una consulta. ¿Continuar?",
+        parent=self.root):return
    self.pause();self.connection+=1;self.ready=False;remote=cfg
    self.channel=key;self.model=name;self.label.set(key+" · "+name)
    self.notice.set(self.disclosure());self.freq.current(5);self.web.set(False)
@@ -360,12 +399,37 @@ class Panel(desktop["Dashboard"]):
   try:
    if self.gestures is None:
     self.gestures=runpy.run_path(str(ROOT/"gestos.py"))["Gestures"]()
-   self.gesture_text.set(self.gestures.observe(frame))
+   self.gesture_text.set("Gestos · "+self.gestures.observe(frame))
   except Exception as error:
    self.gesture_on.set(False)
    self.gesture_text.set("Detector no disponible: "+str(error)[:100])
 
+ def clear_context(self):
+  self.pause()
+  self.conversation.clear()
+  self.video_seconds=0.0
+  self.video_context={}
+  self.note("CONTEXTO","Se borró el contexto de la sesión.")
+
+ def session_context(self, now):
+  video=dict(self.video_context)
+  elapsed=self.video_seconds
+  if self.flow:
+   elapsed+=max(0,now-self.flow.start)
+   current=self.hilo.context(self.flow,now)
+   video.update(previo_al_tramo=self.video_context.get("dialogo",[])[-5:])
+   video.update(current)
+  video.update(siguiendo=bool(self.flow),segundos_seguimiento=round(elapsed,1),
+               duracion_total_video=None)
+  return dict(video,conversacion=list(self.conversation))
+
  def pause(self):
+  self.followup_pending=False
+  self.voice.followup.clear()
+  if self.flow:
+   now=time.monotonic()
+   self.video_context.update(self.hilo.context(self.flow,now))
+   self.video_seconds+=max(0,now-self.flow.start)
   self.toggle_gestures()
   self.voice.output.put('')
   self.epoch+=1
@@ -387,6 +451,42 @@ class Panel(desktop["Dashboard"]):
   self.sent_voice=0;self.n=0;self.queued='';self.last=0;self.next=time.monotonic()+3.6;self.recent=0;self.lang.configure(state='disabled')
   self.last_latency=0;self.flow.begin();self.toggle.configure(text='■  Detener');self.status.set('Siguiendo la escena…')
   self.note('VIDEO','Seguimiento iniciado en Firefox.')
+ def plan_desktop(self,task):
+  async def plan():
+   instruction=("Clasificá la orden de Windows. Respondé exclusivamente NOTEPAD, CALCULATOR, "
+                "EXPLORER, INPUT o UNSUPPORTED. Elegí INPUT si pide escribir texto o hacer clic con coordenadas explícitas. Solo elegí una aplicación si la orden pide únicamente "
+                "abrirla, sin operaciones adicionales. Orden: "+json.dumps(task[:1200]))
+   return await asyncio.to_thread(channels["respond"],dict(cli="OpenCode",model=self.model),
+                                   instruction,{},"Clasificación de una orden explícita.")
+  self.busy=True
+  self.status.set("DeepSeek está interpretando la orden…")
+  token=self.epoch
+  self.future=asyncio.run_coroutine_threadsafe(plan(),self.loop)
+  def receive(f):
+   if f.cancelled():return
+   try:self.events.put(("desktop_plan",token,(task,f.result()[2].strip().upper())))
+   except Exception as error:self.events.put(("error",token,str(error)))
+  self.future.add_done_callback(receive)
+
+ def execute_desktop_plan(self,task,action):
+  apps={"NOTEPAD":("Bloc de notas","System32/notepad.exe"),
+        "CALCULATOR":("Calculadora","System32/calc.exe"),
+        "EXPLORER":("Explorador","explorer.exe")}
+  if action=="INPUT":
+   self.job=desktop["Job"](task,self.model)
+   self.badge.set("FREEFALL")
+   self.status.set("DeepSeek · Esperando autorización de control real")
+   return
+  if action not in apps:
+   self.note("DEEPSEEK","Esta orden requiere un control más amplio. Elegí Codex Plus visual.")
+   self.status.set("Orden no ejecutada")
+   return
+  name,path=apps[action]
+  if messagebox.askyesno("Luna · Confirmar acción",f"{task}\n\nDeepSeek propone abrir {name}. ¿Continuar?",parent=self.root):
+   subprocess.Popen([str(pathlib.Path(os.environ["SystemRoot"])/path)])
+   self.note("DEEPSEEK","Abrí "+name)
+  self.status.set("Listo · "+self.model)
+
  def ask(self):
   q=self.entry.get().strip()
   if not q:return
@@ -415,15 +515,26 @@ class Panel(desktop["Dashboard"]):
   imgs,scene=self.flow.sequence(since,quick=quick) if active else ([], "Consulta sin video")
   if quick and active and remote and remote.get("vision"):
    imgs.append(Image.open(io.BytesIO(self.flow.frames[-1][2])).copy())
-  context=self.hilo.context(self.flow,now) if active else {}
+  context=self.session_context(now)
+  context["respuesta_breve_por_voz"]=bool(q and self.followup_pending)
+  context["interaccion_actual"]="usuario" if q else "comentario automático"
   self.sent_voice=self.flow.last_voice if active else 0;self.last=now;self.queued='';self.busy=True;token=self.epoch;self.status.set('Buscando fuentes…' if web else 'Luna está respondiendo…')
   clip=[(t-self.flow.start,v,b) for t,v,b in list(self.flow.frames) if t>=now-10] if active and remote and remote["video"] else []
+  if q:self.speech_state.set("Procesando búsqueda…" if web else "Pensando · Consultando a "+self.model)
   self.future=asyncio.run_coroutine_threadsafe(asyncio.wait_for(self.enrich(imgs,q,context,scene,clip,web,token),155 if remote else 65),self.loop)
   def receive(f):
    if f.cancelled():return
    try:self.events.put(('reply',token,(q,f.result())))
    except Exception as e:self.events.put(('error',token,str(e)[:170] or 'Tiempo de espera agotado.'))
   self.future.add_done_callback(receive)
+ def rearm_voice(self):
+  if self.closing or not self.followup_pending or not self.mic.get() or not self.keep_listening.get():return
+  if self.voice.talking.is_set() or not self.voice.output.empty():
+   self.root.after(220,self.rearm_voice)
+   return
+  self.followup_pending=False
+  self.voice.followup.set()
+
  def tick(self):
   try:self.update()
   except Exception as e:self.pause();self.note('AVISO',str(e))
@@ -448,6 +559,8 @@ class Panel(desktop["Dashboard"]):
     if token==self.connection:self.ready=True;self.status.set('Listo · Pulsá el modelo para cambiarlo')
     continue
    if token not in (-1,self.epoch):continue
+   if kind=="desktop_plan":
+    self.busy=False;self.execute_desktop_plan(*data);continue
    if kind=='sources':
     self.sources(data);continue
    self.busy=False
@@ -456,6 +569,9 @@ class Panel(desktop["Dashboard"]):
    if not self.flow:self.status.set("Listo · "+self.model)
    self.last_latency=now-self.source_time
    q,result=data
+   if q:
+    self.conversation.append(dict(usuario=q[:600],luna=result[2][:600],
+                                  modo=self.mode,modelo=self.model))
    if not q and remote and remote.get("cli") and self.last_latency>16:
     self.status.set("Comentario atrasado descartado");continue
    text=self.hilo.remember(result,q,self.last)
@@ -463,6 +579,15 @@ class Panel(desktop["Dashboard"]):
    if text:
     self.note('LUNA   '+time.strftime('%H:%M:%S')+'   ·   %.1f s'%self.last_latency,text)
     self.say(text)
+   if q:
+    if self.mic.get() and self.keep_listening.get() and self.followup_pending:
+     self.speech_state.set("Respuesta lista · El micrófono se reabre al terminar la voz")
+     self.root.after(400,self.rearm_voice)
+    else:self.speech_state.set("Respuesta lista · Micrófono en espera" if self.mic.get() else "Respuesta lista")
+  if self.voice.talking.is_set():
+   self.speech_state.set("Hablando · Micrófono en pausa")
+  elif self.speech_state.get().startswith("Hablando"):
+   self.speech_state.set("Micrófono listo" if self.mic.get() else "Micrófono apagado")
   f=self.flow
   if not f:return
   if f.error:raise ValueError(f.error)
@@ -476,7 +601,7 @@ class Panel(desktop["Dashboard"]):
    self.gestures=None
    self.gesture_text.set("Esperando una imagen reciente")
   self.badge.set('%s  ·  %.1f fps'%(f.health(),f.rate()))
-  self.audio.set(f.audio+'   '+('▰'*min(10,int(f.level/160))) if f.lang!='No' else f.audio)
+  self.audio.set('Seguimiento %d s · '%(self.video_seconds+now-f.start)+f.audio+'   '+('▰'*min(10,int(f.level/160))) if f.lang!='No' else f.audio)
   self.speech.set(('Voz reconocida · Respuestas en español' if f.last_voice>now-7 else 'Esperando diálogo…') if f.lang!='No' else 'Solo seguimiento visual')
   if self.original.get() and f.transcript(now-12):self.speech.set(f.transcript(now-12)[-106:])
   if not self.busy:

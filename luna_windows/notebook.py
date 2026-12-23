@@ -187,6 +187,11 @@ def respond(config, frames, question, context, scene):
         end = payload["end"]
         history = [dict(start=0, end=end, text=str(item)[:300])
                    for item in context.get("comentarios", [])]
+        session = dict(segundos=context.get("segundos_seguimiento"),
+                       interaccion=context.get("interaccion_actual"),
+                       conversacion=context.get("conversacion",[])[-2:])
+        summary=json.dumps(session,ensure_ascii=False)
+        history.append(dict(start=0,end=end,text=summary[:300]))
         payload.update(time=end, question=(instruction+query)[:1000], history=history,
                        observations={"words":[dict(start=max(0,t-2), end=t, text=s)
                                               for t,s in context.get("dialogo", []) if t <= end]})

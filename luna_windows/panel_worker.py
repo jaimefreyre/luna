@@ -12,6 +12,28 @@ import threading
 ROOT = Path(__file__).resolve().parent
 
 
+def parse_input(raw, task):
+    raw=raw.strip()
+    fenced=re.fullmatch(r"```(?:json)?\s*(.*?)\s*```",raw,re.S|re.I)
+    if fenced:raw=fenced[1]
+    try:
+        plan=json.loads(raw)
+    except ValueError:
+        plan=None
+    if isinstance(plan,dict):
+        if plan.get("type")=="type":
+            text=plan.get("text")
+            if isinstance(text,str) and 0<len(text)<=500 and text in task and not any(ord(c)<32 for c in text):
+                return "type "+json.dumps(text,ensure_ascii=False)
+        if plan.get("type")=="click":
+            x,y=plan.get("x"),plan.get("y")
+            if type(x) is int and type(y) is int and min(x,y)>=0 and max(x,y)<=32767:
+                coords=re.findall(r"(?<![\w-])(\d+)\s*[,;]\s*(\d+)(?!\w)",task)
+                if (str(x),str(y)) in coords:
+                    return f"click {x} {y}"
+    return 'done "No hay una acción única verificable. Indicá texto literal o coordenadas X,Y."'
+
+
 def main():
     wire = sys.stdout
     sys.stdout = sys.stderr
@@ -20,7 +42,8 @@ def main():
     request = json.loads(sys.stdin.readline())
     task = request["task"].strip()
     model = request["model"]
-    if not task or not re.fullmatch(r"[a-zA-Z0-9._-]+", model):
+    deepseek = model == "opencode/deepseek-v4.1-flash-free"
+    if not task or not (deepseek or re.fullmatch(r"[a-zA-Z0-9._-]+", model)):
         raise ValueError("Tarea o modelo inválido")
     if task.startswith("/") and task not in ("/ajedrez", "/autojugar", "/jugada"):
         raise ValueError("Comando de control desconocido")
@@ -74,7 +97,24 @@ def main():
     threading.Thread(target=listen, daemon=True).start()
     builtins.input = prompt
     try:
-        runpy.run_path(str(ROOT/"live.py"), init_globals={"panel_model":model,"panel_runner":Runner},run_name="__main__")
+        if deepseek:
+            from freefall.providers.chatgpt import ChatGPTProvider
+            adapter = runpy.run_path(str(ROOT/"canales.py"))
+            async def input_stream(self, messages, **kwargs):
+                if getattr(self, "_luna_input_sent", False):
+                    yield 'done "Terminó el paso. Revisá el resultado en pantalla."\n'
+                    return
+                self._luna_input_sent = True
+                output = await asyncio.to_thread(adapter["respond"], dict(cli="OpenCode",model=model),
+                    "Convertí la orden a una sola acción. Devolvé JSON puro con "
+                    '{"type":"type","text":"texto literal"} o {"type":"click","x":100,"y":200}. '
+                    'Usá clic solo si la orden incluye coordenadas explícitas. '
+                    'Si hay más de una acción o no es posible, devolvé {}. Orden: '+json.dumps(task),
+                    {}, "Control de PC sin imágenes")
+                command = parse_input(output[2],task)
+                yield command+"\n"
+            ChatGPTProvider.stream = input_stream
+        runpy.run_path(str(ROOT/"live.py"), init_globals={"panel_model":"" if deepseek else model,"panel_runner":Runner},run_name="__main__")
     except asyncio.CancelledError:
         raise SystemExit(130)
 
