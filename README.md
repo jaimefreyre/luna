@@ -83,9 +83,9 @@ Pulsá el nombre del modelo debajo del título. Elegí proveedor y modelo y puls
 | Proveedor | Entrada | Requisito |
 | --- | --- | --- |
 | Codex Plus | Imágenes y texto | Sesión Plus. El catálogo muestra modelos con entrada visual |
-| OpenCode | Texto | opencode.exe en PATH. El selector filtra los identificadores gratuitos terminados en -free |
-| Claude | Texto | claude.exe en PATH y sesión Pro o Max. Usá claude auth login para renovar |
-| Gemini | Texto | Gemini CLI con inicio de sesión de Google |
+| OpenCode | Imágenes opcionales y texto | opencode.exe en PATH. El selector filtra los identificadores gratuitos terminados en -free |
+| Claude | Imágenes opcionales y texto | claude.exe en PATH y sesión Pro o Max. Usá claude auth login para renovar |
+| Gemini | Imágenes opcionales y texto | Gemini CLI con inicio de sesión de Google |
 | Colab / Kaggle API | Texto | URL base HTTPS de tu servidor, nombre de modelo y clave temporal |
 | Gradio video | Video y texto | Servidor compatible con la ruta scene |
 
@@ -106,3 +106,10 @@ Para comprobar los adaptadores sin usar tus cuentas, ejecutá en la raíz del re
 ~~~powershell
 & "$env:LOCALAPPDATA\FreefallCLI\Scripts\python.exe" -I -m unittest discover -s luna_windows -p "test_*.py"
 ~~~
+
+
+### Visión en OpenCode, Claude y Gemini
+
+Elegí un modelo multimodal y marcá **Enviar imágenes del video de Firefox**. En OpenCode probá opencode/mimo-v2.6-flash-free si está disponible. El argumento --mimo abre Luna con ese modelo y la captura en pausa. Abrí una sola ventana Imagen en imagen en Firefox y pulsá Iniciar. Elegí No en audio si querés enviar solo imágenes y preguntas. Para comentar automáticamente elegí una frecuencia, por ejemplo 20 s.
+
+Cada consulta visual adjunta una cuadrícula ordenada de fotogramas y el último cuadro. Las CLI reciben imágenes JPEG, sin transmitir un flujo de video continuo. OpenCode usa adjuntos, Claude usa bloques de imagen en la entrada JSON y Gemini usa referencias a archivos temporales. La CLI o el proveedor pueden conservar historial. El modelo puede confundir letras pequeñas y los tiempos de respuesta dependen del servicio. La selección de un modelo no garantiza que admita imágenes.

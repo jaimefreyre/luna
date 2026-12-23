@@ -19,7 +19,7 @@ def verify(model=MODEL):
  return cg.create(model,None)
 async def answer(provider,images,question,memory,scene,clip=None):
  if remote and remote.get('cli'):
-  return await asyncio.to_thread(channels['respond'],remote,question,memory,scene)
+  return await asyncio.to_thread(channels['respond'],remote,question,memory,scene,images)
  if remote:
   return await asyncio.to_thread(notebook["respond"],remote,clip,question,memory,scene)
  client=await provider._client()
@@ -63,7 +63,7 @@ class Panel:
   self.queued="";self.last=0;self.closing=False;self.flow=None;self.busy=False;self.ready=False;self.epoch=0;self.hilo=sentido['Thread']();self.memory=[];self.n=0
   self.events=queue.Queue();self.loop=asyncio.new_event_loop()
   self.catalog={'Codex Plus':[MODEL],'OpenCode':[],'Claude':['sonnet','haiku','opus'],'Gemini':['auto','gemini-3.5-flash','gemini-2.5-pro']}
-  self.channel=('Gradio video' if remote['video'] else 'Colab / Kaggle API') if remote else 'Codex Plus'
+  self.channel=(remote.get('cli') or ('Gradio video' if remote['video'] else 'Colab / Kaggle API')) if remote else 'Codex Plus'
   self.model=(remote.get('model') or 'scene') if remote else MODEL
   self.provider=None;self.connection=0
   self.label=tk.StringVar(value=self.channel+' · '+self.model)
@@ -151,7 +151,7 @@ class Panel:
     self.queued=text[:900];self.note('VOS · VOZ',self.queued)
 
  def disclosure(self):
-  mode="video y texto" if not remote or remote["video"] else "solo texto"
+  mode="video y texto" if not remote or remote["video"] or remote.get("vision") else "solo texto"
   return self.channel+" · "+mode+" · Esc detiene la captura.\nWeb busca solo la pregunta escrita y comparte los resultados."
  def choose(self):
   global remote
@@ -164,13 +164,20 @@ class Panel:
   channel=ttk.Combobox(win,values=channels["CHANNELS"],state="readonly",width=40)
   channel.set(self.channel);channel.pack(padx=18,pady=6)
   model=ttk.Combobox(win,width=40);model.pack(pady=5)
+  vision=tk.BooleanVar()
+  visual=tk.Checkbutton(win,text="Enviar imágenes del video de Firefox",variable=vision,bg=BG,fg=INK,selectcolor=CARD,activebackground=BG)
+  visual.pack(pady=4)
   hint=tk.StringVar()
   tk.Label(win,textvariable=hint,wraplength=310,justify="left",bg=BG,fg=DIM).pack(padx=16,pady=10)
   def refresh(event=None):
    key=channel.get(); options=self.catalog.get(key,[])
    model.configure(values=options,state="disabled" if key not in self.catalog else "readonly" if key in ("OpenCode","Codex Plus") else "normal")
-   model.set(self.model if key==self.channel else options[0] if options else "")
-   hint.set("Se pedirá URL y clave temporal." if key not in self.catalog else "Imágenes y diálogo por ChatGPT Plus." if key=="Codex Plus" else "Solo texto. Usa la cuenta y cuota de esta CLI. La CLI puede conservar historial. Revisá tu plan antes de usarla." if options else "Cargando modelos gratuitos. Volvé a abrir el selector en unos segundos.")
+   preferred="opencode/mimo-v2.6-flash-free"
+   model.set(self.model if key==self.channel else preferred if key=="OpenCode" and preferred in options else options[0] if options else "")
+   visual.configure(state="normal" if key in ("OpenCode","Claude","Gemini") else "disabled")
+   vision.set(bool(remote.get("vision")) if key==self.channel and remote and remote.get("cli") else key in ("Claude","Gemini","Codex Plus","Gradio video") or model.get()==preferred)
+   model.bind("<<ComboboxSelected>>",lambda e:vision.set(model.get()==preferred or "-vl-" in model.get()) if channel.get()=="OpenCode" else None)
+   hint.set("Se pedirá URL y clave temporal." if key not in self.catalog else "Imágenes y diálogo por ChatGPT Plus." if key=="Codex Plus" else "Activá imágenes solo con modelos visuales. Se comparten fotogramas y texto con la CLI seleccionada, que puede guardar historial y consumir cuota." if options else "Cargando modelos gratuitos. Volvé a abrir el selector en unos segundos.")
   def apply():
    global remote
    key=channel.get();name=model.get().strip()
@@ -182,7 +189,7 @@ class Panel:
     if not cfg:return
     name=cfg.get("model") or "scene"
    elif key!="Codex Plus":
-    cfg=dict(cli=key,model=name,video=False)
+    cfg=dict(cli=key,model=name,video=False,vision=vision.get())
    self.pause();self.connection+=1;self.ready=False;remote=cfg
    self.channel=key;self.model=name;self.label.set(key+" · "+name)
    self.notice.set(self.disclosure());self.freq.current(5);self.web.set(False)
@@ -286,6 +293,8 @@ class Panel:
   active=self.flow and self.flow.frames
   self.source_time=self.flow.frames[-1][0] if active else now
   imgs,scene=self.flow.sequence(since,quick=quick) if active else ([], "Consulta sin video")
+  if quick and active and remote and remote.get("vision"):
+   imgs.append(Image.open(io.BytesIO(self.flow.frames[-1][2])).copy())
   context=self.hilo.context(self.flow,now) if active else {}
   self.sent_voice=self.flow.last_voice if active else 0;self.last=now;self.queued='';self.busy=True;token=self.epoch;self.status.set('Buscando fuentes…' if web else 'Luna está respondiendo…')
   clip=[(t-self.flow.start,v,b) for t,v,b in list(self.flow.frames) if t>=now-10] if active and remote and remote["video"] else []
@@ -354,6 +363,8 @@ class Panel:
 def main():
  global remote
  root=tk.Tk()
+ if "--mimo" in sys.argv:
+  remote=dict(cli="OpenCode",model="opencode/mimo-v2.6-flash-free",video=False,vision=True)
  if "--texto" in sys.argv or "--gradio" in sys.argv:
   root.withdraw()
   remote=notebook["configure"](root,"--gradio" in sys.argv)
