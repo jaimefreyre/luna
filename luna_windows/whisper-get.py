@@ -1,8 +1,9 @@
-import pathlib,os,urllib.request as req,json,shutil,hashlib
+import sys,pathlib,os,urllib.request as req,json,shutil,hashlib
 url='https://huggingface.co'
-repo='Systran/faster-whisper-tiny'
+size='base' if '--base' in sys.argv else 'tiny'
+repo='Systran/faster-whisper-'+size
 meta=json.load(req.urlopen(url+'/api/models/'+repo+'?blobs=true',timeout=15))
-folder=pathlib.Path(os.environ['LOCALAPPDATA'])/'FreefallCLI'/'whisper-tiny'
+folder=pathlib.Path(os.environ['LOCALAPPDATA'])/'FreefallCLI'/('whisper-'+size)
 folder.mkdir(exist_ok=True)
 for f in meta['siblings']:
  name=f['rfilename']

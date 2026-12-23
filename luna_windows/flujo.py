@@ -24,13 +24,20 @@ def load_auto():
  with _model_lock:
   if _model is None:
    from faster_whisper import WhisperModel
-   _model=WhisperModel(str(ROOT/'whisper-tiny'),device='cpu',compute_type='int8',cpu_threads=3,local_files_only=True)
+   _model=WhisperModel(str(ROOT/('whisper-base' if (ROOT/'whisper-base/model.bin').exists() else 'whisper-tiny')),device='cpu',compute_type='int8',cpu_threads=3,local_files_only=True)
  return _model
-def detect_audio(data):
+def boost(data):
+ import numpy as np
+ samples=np.frombuffer(data,dtype='<i2').astype('float32')
+ if not samples.size:return data
+ rms=float(np.sqrt(np.mean(samples**2)))
+ if rms<30:return data
+ return np.clip(samples*min(12,max(1,2500/rms)),-32000,32000).astype('<i2').tobytes()
+def detect_audio(data,language=None):
  import numpy as np
  model=load_auto()
- a=np.frombuffer(data,dtype='<i2').astype('float32')/32768.
- segments,info=model.transcribe(a,beam_size=1,best_of=1,temperature=0,condition_on_previous_text=False,without_timestamps=True,vad_filter=True,vad_parameters=dict(min_silence_duration_ms=300),max_new_tokens=80)
+ a=np.frombuffer(boost(data),dtype='<i2').astype('float32')/32768.
+ segments,info=model.transcribe(a,language=language,no_repeat_ngram_size=3,beam_size=1,best_of=1,temperature=0,condition_on_previous_text=False,without_timestamps=True,vad_filter=True,vad_parameters=dict(min_silence_duration_ms=300),max_new_tokens=52)
  text=' '.join(s.text.strip() for s in segments if s.avg_logprob> -1.05 and s.no_speech_prob<.73).strip()
  return info.language.upper(),info.language_probability,text
 def monitor_audio(flow):
@@ -39,13 +46,15 @@ def monitor_audio(flow):
  def decode():
   try:
    load_auto()
-   previous=0;pending=''
+   previous=0;pending='';checked=0
    while not flow.stop.wait(.06):
     data=list(blocks)
-    if len(data)<12 or data[-1][0]-previous<2.2:continue
+    if len(data)<10 or data[-1][0]-previous<1.55:continue
     previous=data[-1][0]
     if max(b[2] for b in data[-11:])<30:continue
-    lang,prob,text=detect_audio(b''.join(b[1] for b in data))
+    hint=flow.detected.lower() if flow.detected and previous-checked<18 else None
+    lang,prob,text=detect_audio(b''.join(b[1] for b in data),hint)
+    if not hint and text and prob>=.8:checked=previous
     if flow.stop.is_set():return
     if not text or prob<.42:continue
     import re
@@ -206,7 +215,7 @@ class Flow:
      data=bytes(block);block.clear()
      self.level=float(np.sqrt(np.mean(np.frombuffer(data,dtype='<i2').astype('float32')**2)))
      self.audio='Firefox · '+('con sonido' if self.level>25 else 'en silencio')
-     final,text=speech(rec,data)
+     final,text=speech(rec,boost(data))
      if final:
       if text:self.words.append((time.monotonic(),text));self.last_voice=time.monotonic()
       self.partial=''
