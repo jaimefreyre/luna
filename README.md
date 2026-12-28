@@ -24,6 +24,14 @@ Pulsá **Dictar** para llenar el campo con tu voz, revisá el texto y pulsá Ent
 
 Con **Conversación por voz continua**, Luna vuelve a escuchar al terminar de responder. Iniciá con «Luna pregunta» y esperá **Escuchando** entre turnos. La memoria de la sesión conserva las últimas preguntas y respuestas, el contexto de video y el tiempo de seguimiento. Podés limpiarla con **Borrar contexto**.
 
+## Control y video con aportes de NOCA
+
+En **PC**, cuando la última acción de un turno es un clic, Luna comprueba si la zona cambió y se estabilizó. Esto ayuda a detectar cambios pequeños como una casilla marcada. Si aparece **Resultado sin verificar**, revisá la pantalla antes de repetir. Un cambio visual por sí solo no garantiza que la tarea se haya completado.
+
+En **Video**, hacé clic sobre la vista previa para señalar un detalle. Preguntá, por ejemplo, «¿Qué dice el cartel?». El clic derecho quita la selección. Luna conserva el contexto de la escena, elige cuadros distintos y avisa si la imagen está quieta. [Cómo funciona la lupa y qué se comparte](docs/guia-windows.md#control-y-video-con-noca).
+
+La integración adapta las [coordenadas de NOCA](https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/agent/src/noca_agent/interaction.py) y usa una implementación local basada en sus [condiciones visuales](https://github.com/NVIDIA/NOCA/blob/0807956d52a0da2664259973ceb5d1e9122dd00f/controllers/computer_controller/contracts/verification.py). El código adaptado conserva su [licencia Apache 2.0](luna_windows/NOCA-LICENSE.txt) y [aviso](luna_windows/NOCA-NOTICE.txt). No requiere el agente remoto, OpenShell, máquinas virtuales, credenciales de NVIDIA ni un proveedor adicional.
+
 ## Instalación en Windows x64
 
 Usá Python 3.13 con Tk, el iniciador py y Codex instalado desde Microsoft Store con sesión de ChatGPT Plus. Ejecutá este bloque en PowerShell desde la raíz del repositorio. Está pensado para una instalación nueva. Para una instalación existente, seguí el [procedimiento de actualización](docs/guia-windows.md#actualizar-una-instalación-existente).
@@ -132,7 +140,7 @@ Para comprobar los adaptadores sin usar tus cuentas, ejecutá en la raíz del re
 
 Elegí un modelo multimodal y marcá **Enviar imágenes del video de Firefox**. En OpenCode probá opencode/mimo-v2.6-flash-free si está disponible. El argumento --mimo abre Luna con ese modelo y la captura en pausa. Abrí una sola ventana Imagen en imagen en Firefox y pulsá Iniciar. Elegí No en audio si querés enviar solo imágenes y preguntas. Para comentar automáticamente elegí una frecuencia, por ejemplo 20 s.
 
-Las preguntas visuales adjuntan una cuadrícula de fotogramas y el último cuadro. Las reacciones automáticas de las CLI usan una sola imagen con dos momentos para reducir la transferencia. Las CLI reciben imágenes JPEG, sin transmitir un flujo de video continuo. OpenCode usa adjuntos, Claude usa bloques de imagen en la entrada JSON y Gemini recibe imágenes por ACP. La CLI o el proveedor pueden conservar historial. El modelo puede confundir letras pequeñas y los tiempos de respuesta dependen del servicio. La selección de un modelo no garantiza que admita imágenes.
+Las preguntas visuales adjuntan una cuadrícula de fotogramas y el último cuadro completo o el detalle elegido. Las reacciones automáticas de las CLI externas usan una sola imagen con hasta dos momentos para reducir la transferencia. Las CLI reciben imágenes JPEG, sin transmitir un flujo de video continuo. OpenCode usa adjuntos, Claude usa bloques de imagen en la entrada JSON y Gemini recibe imágenes por ACP. La CLI o el proveedor pueden conservar historial. El modelo puede confundir letras pequeñas y los tiempos de respuesta dependen del servicio. La selección de un modelo no garantiza que admita imágenes.
 
 
 ### MiMo con comentarios por voz

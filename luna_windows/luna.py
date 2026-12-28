@@ -2,7 +2,7 @@ import os,sys,pathlib,subprocess,asyncio,io,json,re,time,threading,queue,collect
 import tkinter as tk
 from tkinter import ttk,messagebox
 import win32gui as w,win32process
-from PIL import Image,ImageTk,ImageGrab,ImageChops,ImageStat
+from PIL import Image,ImageTk,ImageGrab,ImageChops,ImageStat,ImageDraw
 from freefall.providers import chatgpt as cg
 from freefall.types import Frame,Message
 from freefall._win32 import ensure_dpi_aware
@@ -150,6 +150,10 @@ class Panel(desktop["Dashboard"]):
   if self.mic.get():
    self.listen();self.root.after(150,self.root.iconify)
   self.preview=tk.Label(video,bg=CARD,fg=INK,font=('Segoe UI',10),text='Firefox   /   Imagen en imagen',height=3);self.preview.pack(fill='x',padx=14)
+  self.focus_box=None
+  self.photo=None
+  self.preview.bind('<Button-1>',self.focus_video)
+  self.preview.bind('<Button-3>',lambda event:self.clear_focus())
   def video_line(var,color):tk.Label(video,textvariable=var,fg=color,bg=BG,anchor="w",wraplength=465).pack(fill="x",padx=14)
   self.gestures=None
   self.gesture_time=0
@@ -404,6 +408,23 @@ class Panel(desktop["Dashboard"]):
    self.gesture_on.set(False)
    self.gesture_text.set("Detector no disponible: "+str(error)[:100])
 
+ def clear_focus(self):
+  self.focus_box=None
+  self.recent=-1
+  self.hint.set(desktop["HELP"]["Video"])
+
+ def focus_video(self,event):
+  if not self.flow or not self.photo:return
+  if remote and remote.get("video"):
+   self.status.set("La lupa requiere un modelo de imágenes. Gradio recibe el clip completo.");return
+  width,height=self.photo.width(),self.photo.height()
+  x=event.x-(self.preview.winfo_width()-width)//2
+  y=event.y-(self.preview.winfo_height()-height)//2
+  box=pipeline["vision"]["focus_region"]((width,height),x,y)
+  if not box:return
+  self.focus_box=box;self.recent=-1
+  self.hint.set("Lupa activa para preguntas · Clic derecho para quitarla")
+
  def clear_context(self):
   self.pause()
   self.conversation.clear()
@@ -424,6 +445,8 @@ class Panel(desktop["Dashboard"]):
   return dict(video,conversacion=list(self.conversation))
 
  def pause(self):
+  if self.focus_box:self.clear_focus()
+  self.last_thumb=None
   self.followup_pending=False
   self.voice.followup.clear()
   if self.flow:
@@ -448,6 +471,7 @@ class Panel(desktop["Dashboard"]):
   if not self.ready:self.status.set('Esperá a que el proveedor esté listo.');return
   try:self.flow=Flow(self.lang.get())
   except Exception as e:self.status.set(str(e));return
+  self.last_thumb=None
   self.sent_voice=0;self.n=0;self.queued='';self.last=0;self.next=time.monotonic()+3.6;self.recent=0;self.lang.configure(state='disabled')
   self.last_latency=0;self.flow.begin();self.toggle.configure(text='■  Detener');self.status.set('Siguiendo la escena…')
   self.note('VIDEO','Seguimiento iniciado en Firefox.')
@@ -511,15 +535,15 @@ class Panel(desktop["Dashboard"]):
   quick=not q and (self.freq.get() in ('5 s','8 s') or (remote and remote.get('cli')))
   since=now-30 if q else (now-7 if quick else max(now-39,self.last-2))
   active=self.flow and self.flow.frames
-  self.source_time=self.flow.frames[-1][0] if active else now
-  imgs,scene=self.flow.sequence(since,quick=quick) if active else ([], "Consulta sin video")
-  if quick and active and remote and remote.get("vision"):
-   imgs.append(Image.open(io.BytesIO(self.flow.frames[-1][2])).copy())
+  self.source_time=now
+  pair=bool(quick and remote and remote.get("cli"))
+  self.last_thumb=self.flow.frames[-1][3] if active else None
+  imgs,scene=self.flow.sequence(since,quick=quick,pair=pair,focus=self.focus_box if q else None) if active else ([], "Consulta sin video")
   context=self.session_context(now)
   context["respuesta_breve_por_voz"]=bool(q and self.followup_pending)
   context["interaccion_actual"]="usuario" if q else "comentario automático"
   self.sent_voice=self.flow.last_voice if active else 0;self.last=now;self.queued='';self.busy=True;token=self.epoch;self.status.set('Buscando fuentes…' if web else 'Luna está respondiendo…')
-  clip=[(t-self.flow.start,v,b) for t,v,b in list(self.flow.frames) if t>=now-10] if active and remote and remote["video"] else []
+  clip=[(t-self.flow.start,v,b) for t,v,b,_ in list(self.flow.frames) if t>=now-10] if active and remote and remote["video"] else []
   if q:self.speech_state.set("Procesando búsqueda…" if web else "Pensando · Consultando a "+self.model)
   self.future=asyncio.run_coroutine_threadsafe(asyncio.wait_for(self.enrich(imgs,q,context,scene,clip,web,token),155 if remote else 65),self.loop)
   def receive(f):
@@ -593,7 +617,10 @@ class Panel(desktop["Dashboard"]):
   if f.error:raise ValueError(f.error)
   if f.preview is not None and f.count!=self.recent:
    self.recent=f.count
-   im=f.preview.copy();im.thumbnail((340,142));self.photo=ImageTk.PhotoImage(im)
+   im=f.preview.copy();im.thumbnail((340,142))
+   if self.focus_box:
+    ImageDraw.Draw(im).rectangle(pipeline["vision"]["grid_region"](im.size,self.focus_box),outline=ACC,width=2)
+   self.photo=ImageTk.PhotoImage(im)
    self.preview.configure(image=self.photo,height=142,text='')
   if f.preview is not None and now-f.updated<2 and not f.black:
    self.show_gestures(f.preview,now)
@@ -607,7 +634,8 @@ class Panel(desktop["Dashboard"]):
   if not self.busy:
    self.status.set('Cuadros distintos: %d  ·  %s'%(f.count,('Solo preguntas' if self.freq.get()=='Preguntas' else 'Próximo análisis en ~%d s'%max(0,self.next-now) if self.next>now else 'Esperando cambios')))
   if self.hilo.kind=='ABIERTO' and not self.busy:self.status.set('Esperando la continuación del diálogo…')
-  if f.health().startswith('Imagen fija') and not f.last_voice:self.status.set('En pausa · esperando que vuelva el video')
+  if f.health().startswith('Imagen fija') and not self.busy:
+   self.status.set('Sin cambios de imagen hace %d s · podés preguntar por el último cuadro'%max(0,now-f.updated))
   if f.black or f.health().startswith('Sin señal'):return
   if self.busy or not f.frames:return
   if self.queued:self.send(self.queued);return
@@ -615,6 +643,9 @@ class Panel(desktop["Dashboard"]):
   if f.lang=='Auto' and f.level>30 and not self.last and not f.detected and now-f.start<5.2:return
   if self.freq.get()=='Preguntas':return
   if now>=self.next and (not self.last or (f.changed>self.last or f.last_voice>getattr(self,"sent_voice",0))):
+   if f.last_voice<=self.sent_voice and self.last_thumb is not None:
+    if not pipeline["vision"]["different"](self.last_thumb,f.frames[-1][3]):
+     self.status.set("Sin novedades visuales · esperando imagen o diálogo");return
    if remote and remote.get("cli") and f.lang!="No" and not f.audio_error:
     if not f.last_voice or f.last_voice<=getattr(self,"sent_voice",0) or now-f.last_voice>9:
      self.status.set("Escuchando · esperando diálogo nuevo");return

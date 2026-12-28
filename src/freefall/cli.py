@@ -955,6 +955,10 @@ async def _run_async(args, cfg: Config) -> int:
         call_soon(executor.release_all)
 
     ring = FrameRing(cfg.ring_size)
+    click_watch = None
+    if live and getattr(args, "luna_regions", False):
+        from .capture.region import ClickWatch
+        click_watch = ClickWatch()
     capturer = Capturer(
         backend,
         display,
@@ -965,6 +969,7 @@ async def _run_async(args, cfg: Config) -> int:
         jpeg_quality=cfg.jpeg_quality,
         gate=ChangeGate(cfg.change_threshold, cfg.heartbeat_s),
         on_capture_lost=capture_lost,
+        click_watch=click_watch,
     )
     unit = "px" if sys.platform == "win32" else "pt"
     out(
@@ -988,6 +993,7 @@ async def _run_async(args, cfg: Config) -> int:
     from .act.focus import make_front_app
 
     brain = Brain(
+        click_watch=click_watch,
         provider=provider,
         decider=decider,
         ring=ring,
@@ -1120,6 +1126,8 @@ async def _run_async(args, cfg: Config) -> int:
     print(f"log: {tele.path}")
     tele.close()
     tasks.close()
+    if click_watch is not None and result.status == "unverified":
+        return 4  # Luna distinguishes an unverified effect from cancellation.
     ok = {"done", "asked", "max_turns"} | ({"unverified"} if not live else set())  # dry-run cannot verify
     return 0 if result.status in ok else 1
 

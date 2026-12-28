@@ -23,6 +23,7 @@ from ..act.executor import ExecResult, type_refusal
 from ..act.focus import FrontApp, bring_to_front
 from ..act.mapping import Mapping
 from ..clock import ActionTiming, SessionClock
+from ..capture.region import ClickWatch
 from .. import draw
 from ..commands import (
     GUIDE_VERBS,
@@ -391,7 +392,10 @@ class Brain:
         front_app: FrontApp | None = None,
         frames_held: Callable[[], tuple[str, float] | None] | None = None,
         frame_ready: Callable[[Frame], bool] | None = None,
+        click_watch: ClickWatch | None = None,
     ):
+        self.click_watch = click_watch
+        self._click_observation = ""
         self.provider = provider
         # (reason, brain time the hold was reported) while the client holds
         # screen frames, else None (server/session.py). No turn plans on, and
@@ -1419,6 +1423,12 @@ class Brain:
             self._skip_stopped(cmd, timing, held)
             return
         refocus_error = refocus_error or await self._still_in_front(cmd)
+        if self.click_watch is not None and cmd.verb in ("click", "double"):
+            fresh = self.ring.newest()
+            if fresh is None or Mapping.for_frame(fresh) != Mapping.for_frame(frame):
+                refocus_error = "Display geometry changed. Recheck the target on a fresh screenshot."
+                self.print("Luna · Clic cancelado por cambio de pantalla o resolución")
+                self.killswitch.trigger(refocus_error)
         changes0 = getattr(self.ring, "changes", None)  # counted, not timed: see _settle
         seq0 = getattr(self.ring, "seq", None)
         if refocus_error:
@@ -1475,6 +1485,11 @@ class Brain:
             # no-change check is for the last line that succeeded (#263): its
             # post time, seq and change count always describe that one line.
             self._last_dispatch_t = timing.dispatched_t
+            if self.click_watch is not None:
+                if res.error is None and cmd.verb in ("click", "double"):
+                    self.click_watch.start(frame, cmd.args["x"], cmd.args["y"], timing.dispatched_t)
+                else:
+                    self.click_watch.reset()
             self._last_dispatch_client_t = res.posted_client_t
             if res.error is None:
                 self._last_mutating_cmd, self._changes_at_mutation = cmd, changes0
@@ -2131,10 +2146,30 @@ class Brain:
         acknowledgement; when the client says when it posted the input and
         when each frame was captured, that frame counts (ring.shows_after)."""
         no_change = False
+        self._click_observation = ""
         if not self.cfg.dry_run and self._last_dispatch_t is not None:
+            deadline = time.monotonic() + self.cfg.app_response_timeout_s
             changed = await self.ring.wait_change_after(
                 self._last_dispatch_t, self.cfg.app_response_timeout_s, client_t=self._last_dispatch_client_t
             )
+            if self.click_watch is not None:
+                state = await self.click_watch.finish(deadline - time.monotonic(), self._stopping)
+                self._click_observation = state
+                if state:
+                    messages = {
+                        "stable": "Cambio estable en la zona del clic",
+                        "moving": "La zona del clic sigue cambiando",
+                        "unchanged": "Sin cambio visible en la zona del clic",
+                        "pending": "Sin captura posterior al clic",
+                        "resized": "Cambió la resolución de pantalla",
+                    }
+                    self.print("Luna · " + messages[state])
+                    self._log("click_region", state=state)
+                    if state != "stable":
+                        self.feedback.append(
+                            f"Click region: {state}. Check the latest screen for the intended effect "
+                            "elsewhere before continuing. Do not blindly repeat the click."
+                        )
             moved = self._moved_since_mutation(self._last_posted_client_t)
             if changed is None and not moved and self._last_mutating_cmd is not None:
                 cmd = self._last_mutating_cmd
@@ -2481,6 +2516,13 @@ class Brain:
                         continue
                     result.status, result.summary = "unverified", summary
                     result.error = "model said done but its last action changed nothing on screen (no turns left)"
+                    break
+                if acted and self._click_observation in ("unchanged", "pending", "resized", "moving"):
+                    # A same-turn done has not seen the result yet. In particular the
+                    # local decider's neutral 0.5 cannot attest to a background change.
+                    result.status, result.summary = "unverified", summary
+                    result.error = "No se confirmó el efecto del clic. Revisá la pantalla antes de repetirlo."
+                    self.print(result.error)
                     break
                 p = await self._verify_done(summary) if self.cfg.verify_done else None
                 result.verified_p = p

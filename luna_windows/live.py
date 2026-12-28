@@ -166,6 +166,7 @@ def run_session(task):
                             flags+=['--max-turns','1','--capture-backend','mss']
                         args=build_parser().parse_args(['run','--provider','chatgpt:'+panel_model,'--decider','local',*flags,'--text='+prompt])
                         args.session_runner=runner
+                        args.luna_regions=True
                         rc=args.func(args)
                     finally:
                         MSSBackend.grab=original

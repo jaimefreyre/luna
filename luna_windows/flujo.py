@@ -1,7 +1,8 @@
-import os,pathlib,time,threading,collections,sys,io,json,math
+import os,pathlib,time,threading,collections,sys,io,json,math,runpy
 from PIL import Image,ImageChops,ImageStat,ImageDraw,ImageGrab
 import win32gui as w,win32process
 ROOT=pathlib.Path(__file__).resolve().parent
+vision=runpy.run_path(str(ROOT/'noca_vision.py'))
 def window():
  handles=[]
  def add(h,_):
@@ -145,7 +146,7 @@ class Flow:
        if not self.black:self.black=t
        return
       self.black=0
-      delta=0.
+      delta=fraction=0.
       if last is not None:
        diff=cv2.absdiff(last,grey)
        if not diff.any():return
@@ -170,9 +171,10 @@ class Flow:
       im=Image.fromarray(rgb)
       if self.stop.is_set():return
       self.preview=im;self.updated=t;self.count+=1;self.times.append(t)
-      if not self.frames or t-self.frames[-1][0]>=.105 or delta>30:
+      if not self.frames or t-self.frames[-1][0]>=.105 or delta>3 or fraction>.025:
        buf=io.BytesIO();im.save(buf,'JPEG',quality=82)
-       self.frames.append((t,delta,buf.getvalue()))
+       thumb=cv2.resize(rgb,(32,18),interpolation=cv2.INTER_AREA)
+       self.frames.append((t,delta,buf.getvalue(),thumb))
        while len(self.frames)>1 and self.frames[0][0]<t-40:self.frames.popleft()
      except Exception as e:
       self.error='Captura: '+str(e);self.stop.set()
@@ -225,33 +227,24 @@ class Flow:
   except Exception as e:self.audio_error=str(e);self.audio='Audio no disponible · solo video'
  def transcript(self,since):
   return ' '.join([s for t,s in list(self.words) if t>=since]+[self.partial]).strip()[-1600:]
- def sequence(self,since,quick=False):
+ def sequence(self,since,quick=False,*,pair=False,focus=None):
   now=time.monotonic()
   if not self.valid() or self.stop.is_set() or self.black:raise ValueError('Sin imagen visible del video.')
-  fs=[f for f in list(self.frames) if f[0]>=since]
-  if self.frames and (not fs or now-fs[-1][0]>.4):fs.append((now,0.,self.frames[-1][2]))
+  snapshot=list(self.frames)
+  fs=[f for f in snapshot if f[0]>=since] or snapshot[-1:]
   if not fs:raise ValueError('Esperá a que se reúna video.')
-  count=min(4 if quick else 20,len(fs))
-  seq=[]
-  for i in range(count):
-   chunk=fs[i*len(fs)//count:(i+1)*len(fs)//count]
-   seq.append(chunk[0] if i==0 else chunk[-1] if i==count-1 else max(chunk,key=lambda x:x[1]))
+  seq=vision['keyframes'](fs,2 if pair else 4 if quick else 20)
+  sheet=vision['sheet'](seq,self.start,quick,pair)
+  age=now-seq[-1][0]
+  timing='Tramo %.1f a %.1f s. '%(seq[0][0]-self.start,seq[-1][0]-self.start)
+  if age>3:timing+='Última imagen distinta hace %.1f s. Puede estar en pausa. '%age
   if quick:
-   if len(seq)<4:seq=[seq[round(j*(len(seq)-1)/3)] for j in range(4)]
-   sheet=Image.new('RGB',(704,400),'#101520')
-   for i,(_,_,data) in enumerate(seq):
-    im=Image.open(io.BytesIO(data));im.thumbnail((352,200))
-    sheet.paste(im,((i%2)*352,(i//2)*200))
    dt=' '.join(s for t,s in list(self.words) if t>=since-1.5)
-   return [sheet],'Idioma '+(self.detected or self.lang)+'. Audio aproximado: '+(dt+' '+self.partial).strip()[-380:]
-  sheet=Image.new('RGB',(1280,202*math.ceil(count/4)),'#101520')
-  pen=ImageDraw.Draw(sheet)
-  for i,(t,delta,data) in enumerate(seq):
-   im=Image.open(io.BytesIO(data));im.thumbnail((318,178))
-   x=(i%4)*320;y=(i//4)*202
-   sheet.paste(im,(x+(320-im.width)//2,y))
-   pen.text((x+6,y+181),'%.1f s'%(t-self.start),fill='white')
-  now=fs[-1][0]
+   return [sheet],timing+'Idioma '+(self.detected or self.lang)+'. Audio aproximado: '+(dt+' '+self.partial).strip()[-280:]
+  detail=Image.open(io.BytesIO(seq[-1][2])).copy()
+  if focus:
+   detail=detail.crop(vision['grid_region'](detail.size,focus))
+   timing+='La segunda imagen es el detalle señalado por el usuario en el último cuadro. '
   motion='; '.join('%.1fs %s'%(t-self.start,msg) for t,msg in list(self.events) if t>=since)[-600:]
   dialogue=' '.join('%.1fs %s'%(t-self.start,s) for t,s in list(self.words) if t>=since-3)
-  return [sheet,Image.open(io.BytesIO(fs[-1][2])).copy()],('Tramo %.1f a %.1f segundos. '%(fs[0][0]-self.start,now-self.start))+'Movimiento estimado (puede ser de cámara): '+motion+'. '+'Transcripción automática aproximada de Firefox (puede incluir otras pestañas): '+(dialogue+' '+self.partial).strip()[-1600:]
+  return [sheet,detail],timing+'Movimiento estimado (puede ser de cámara): '+motion+'. '+'Transcripción automática aproximada de Firefox (puede incluir otras pestañas): '+(dialogue+' '+self.partial).strip()[-1600:]

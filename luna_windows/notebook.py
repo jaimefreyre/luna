@@ -162,6 +162,8 @@ def configure(root, video):
 
 
 def clip(frames):
+    if not frames:
+        raise ValueError("Sin cuadros recientes para Gradio. Reanudá el video en Firefox.")
     encode = runpy.run_path(str(Path(__file__).with_name("clip_luna.py")))["sequence"]
     end = frames[-1][0]
     samples = []

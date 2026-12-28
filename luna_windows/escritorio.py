@@ -18,7 +18,7 @@ HELP = {
     "Buscar":"Escribí un tema o decí «Luna buscar». Verás un resumen con fuentes.",
     "PC":"Describí la tarea o decí «Luna orden». LIVE comparte la pantalla con Codex y mueve el mouse. Doble Esc detiene la tarea.",
     "Juegos":"Elegí una partida contra la computadora. Freefall usa el modelo de Codex seleccionado y abre el tablero en Edge.",
-    "Video":"Abrí Imagen en imagen en Firefox. Pulsá Iniciar para compartir la escena con el proveedor elegido."
+    "Video":"Firefox · Imagen en imagen. Iniciar comparte la escena. Clic en la vista previa para preguntar por un detalle."
 }
 
 
@@ -209,6 +209,8 @@ class Dashboard:
                 self.job=None
                 self.show_panel();self.root.attributes("-topmost",True)
                 state="Detenida" if job.cancelled or data==130 else "Tarea finalizada" if data==0 else "Cancelada o con error"
+                if data==4 and not job.cancelled and not job.task.startswith("/"):
+                    state="Resultado sin verificar · Revisá la pantalla antes de repetir"
                 self.status.set(state);self.badge.set("EN PAUSA");self.note("FREEFALL",state)
                 break
 

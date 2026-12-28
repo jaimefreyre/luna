@@ -1,0 +1,9 @@
+NVIDIA-Labs Open Computer Agent (NOCA)
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+Luna adapts the grid coordinate helpers in agent/src/noca_agent/interaction.py
+from https://github.com/NVIDIA/NOCA/tree/0807956d52a0da2664259973ceb5d1e9122dd00f
+for local Pillow regions in noca_vision.py. See NOCA-LICENSE.txt.
+The following upstream notice refers to the original NOCA distribution.
+
+This product includes software developed by NVIDIA CORPORATION & AFFILIATES and third-party software. See THIRD_PARTY_NOTICES.md, THIRD_PARTY_DEPENDENCIES.csv, THIRD_PARTY_NPM_DEPENDENCIES.csv, and third_party/licenses/ for third-party attribution, licenses, and inventory scope.

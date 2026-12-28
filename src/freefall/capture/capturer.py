@@ -12,6 +12,7 @@ from ..clock import SessionClock
 from ..types import DisplayGeometry, Frame
 from .gate import ChangeGate, encode_jpeg
 from .ring import FrameRing
+from .region import ClickWatch
 
 
 class Capturer:
@@ -31,6 +32,7 @@ class Capturer:
         gate: ChangeGate | None = None,
         on_frame: Callable[[Frame], None] | None = None,
         on_capture_lost: Callable[[], None] | None = None,
+        click_watch: ClickWatch | None = None,
     ):
         self.backend = backend
         self.display = display
@@ -42,6 +44,7 @@ class Capturer:
         self.gate = gate or ChangeGate()
         self.on_frame = on_frame
         self.on_capture_lost = on_capture_lost
+        self.click_watch = click_watch
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.stats = {"grabs": 0, "kept": 0, "errors": 0, "grab_ms": 0.0, "encode_ms": 0.0}
@@ -55,6 +58,9 @@ class Capturer:
         self.stats["grabs"] += 1
         self.stats["grab_ms"] = round((t1 - t0) * 1000, 1)
         keep, changed, score = self.gate.check(img, t)
+        if self.click_watch is not None and self.click_watch.observe(img, t):
+            # A small toggle can be invisible on the global 96x60 thumbnail.
+            keep = changed = True
         if not keep:
             # The screen still matches the newest kept frame: record that so the
             # observation clock measures real staleness, not gate hold time.
